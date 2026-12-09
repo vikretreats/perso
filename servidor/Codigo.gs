@@ -512,7 +512,7 @@ function armarResumen_(d, comida, prop, pedidos, personal) {
   personal.forEach(function (f) {
     const cel = soloNumeros_(f[0]);
     if (!cel || avisaron[cel] || String(f[3] || '') !== prop || comidasDe_(f[10]).indexOf(comida) < 0) return;
-    r.sinAvisar.push({ nombre: String(f[2]), sector: String(f[4] || '') });
+    r.sinAvisar.push({ nombre: String(f[2]), sector: String(f[4] || ''), restricciones: String(f[6] || ''), detalle: String(f[7] || '') });
   });
   const orden = function (a, b) { return a.nombre.localeCompare(b.nombre); };
   ['comun', 'veg', 'no', 'sinAvisar', 'especiales'].forEach(function (k) { r[k].sort(orden); });
@@ -525,7 +525,7 @@ function armarResumen_(d, comida, prop, pedidos, personal) {
 /** Una comida del resumen diario (almuerzo o cena), como sección del correo. */
 function htmlResumen_(d, comida, prop, r) {
   const celda = 'padding:6px 10px;border-bottom:1px solid #e4e4e4;text-align:left;vertical-align:top';
-  const nombres = function (l) { return l.length ? l.map(function (p) { return esc_(p.nombre) + (p.sector ? ' <span style="color:#5f6368">(' + esc_(p.sector) + ')</span>' : ''); }).join(', ') : '<span style="color:#5f6368">Nadie</span>'; };
+  const nombres = function (l) { return l.length ? l.map(function (p) { return esc_(p.nombre) + (p.sector ? ' <span style="color:#5f6368">(' + esc_(p.sector) + ')</span>' : '') + (p.restricciones ? ' <b style="color:#c5221f">[' + esc_(p.restricciones) + (p.detalle ? ': ' + esc_(p.detalle) : '') + ']</b>' : ''); }).join(', ') : '<span style="color:#5f6368">Nadie</span>'; };
   let h = '<h2 style="margin:18px 0 4px;padding-top:12px;border-top:3px solid #002fa7">' + comida + '</h2>';
   h += '<div style="color:#5f6368;margin-bottom:12px">' + (r.menu.cerrado ? 'Cantidades finales: los pedidos cerraron el ' + esc_(r.menu.cierra) + '.' : 'Todavía se puede cambiar hasta el ' + esc_(r.menu.cierra) + ': puede variar un poco.') + '</div>';
   h += '<p style="margin:0 0 12px;line-height:1.5"><b>Común:</b> ' + esc_(r.menu.comun) + '<br><b>Vegetariano:</b> ' + esc_(r.menu.vegetariano) + (r.menu.sinTacc ? '<br><b>Sin TACC:</b> ' + esc_(r.menu.sinTacc) : '') + (r.menu.postre ? '<br><b>Postre:</b> ' + esc_(r.menu.postre) : '') + '</p>';
@@ -557,7 +557,7 @@ function htmlDia_(d, prop, partes) {
 }
 
 function textoResumen_(d, comida, prop, r) {
-  const l = function (x) { return x.map(function (p) { return p.nombre; }).join(', ') || 'Nadie'; };
+  const l = function (x) { return x.map(function (p) { return p.nombre + (p.restricciones ? ' [' + p.restricciones.toUpperCase() + ']' : ''); }).join(', ') || 'Nadie'; };
   return comida.toUpperCase() + '\nTotal a cocinar: ' + r.total + ' (común ' + r.comun.length + ', vegetariano ' + r.veg.length + ', sin TACC ' + r.celiacos + ')\n' +
     'No vienen: ' + r.no.length + ' · Sin avisar: ' + r.sinAvisar.length + '\n\nRestricciones:\n' +
     (r.especiales.length ? r.especiales.map(function (p) { return '- ' + p.nombre + ' (' + p.sector + ', ' + p.plato + '): ' + p.restricciones + (p.detalle ? ' · ' + p.detalle : ''); }).join('\n') : 'Nadie') +
@@ -654,13 +654,25 @@ function claveFecha_(f) { const p = f.split('/'); return p[2] + p[1] + p[0]; }
 function sumarDias_(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
 function textoFecha_(d) { return Utilities.formatDate(d, ZONA, 'dd/MM/yyyy'); }
 function plata_(n) { return n === null ? '—' : '$ ' + Math.round(n).toLocaleString('es-UY'); }
+/** Costo por persona de cada día, de la hoja Menú: W común y X vegetariano del almuerzo, Y común y Z vegetariano de la cena. */
+function costosMenu_() {
+  const filas = hoja_(HOJA_MENU).getRange(FILA_MENU_DESDE, 1, FILA_MENU_HASTA - FILA_MENU_DESDE + 1, 26).getValues();
+  const num = function (v) { const n = Number(String(v == null ? '' : v).replace(/[^0-9,.-]/g, '').replace(',', '.')); return String(v).trim() !== '' && isFinite(n) ? n : null; };
+  const r = {};
+  filas.forEach(function (f) {
+    const fecha = fechaTexto_(f[0]);
+    if (fecha) r[fecha] = { Almuerzo: { comun: num(f[22]), veg: num(f[23]) }, Cena: { comun: num(f[24]), veg: num(f[25]) } };
+  });
+  return r;
+}
+
 function tipoPorcion_(plato, restricciones) {
   if (String(restricciones || '').indexOf('Celíaco') > -1) return 'tacc';
   return plato === 'Vegetariano' ? 'veg' : 'comun';
 }
 
 /** Costos de una semana (de lunes a domingo) a partir de lo que pidió el personal. */
-function armarCostos_(desde, hasta, pedidos, costos) {
+function armarCostos_(desde, hasta, pedidos, costos, porDiaMenu) {
   const kd = claveFecha_(textoFecha_(desde)), kh = claveFecha_(textoFecha_(hasta));
   const porProp = {}, porDia = {};
   const nuevo = function () { return { comun: 0, veg: 0, tacc: 0, almuerzos: 0, cenas: 0, costo: 0 }; };
@@ -671,9 +683,12 @@ function armarCostos_(desde, hasta, pedidos, costos) {
     const k = claveFecha_(fecha);
     if (k < kd || k > kh) return;
     const prop = String(f[9] || '') || 'Sin lugar', tipo = tipoPorcion_(f[4], f[5]);
-    const c = costos[tipo];
+    // El costo del plato sale del día (hoja Menú); si ese día no lo tiene, del de Ajustes. Los celíacos suman el recargo sin TACC.
+    const clase = f[4] === 'Vegetariano' ? 'veg' : 'comun';
+    const delDia = ((porDiaMenu || {})[fecha] || {})[comidaDe_(f[11])] || {};
+    const c = delDia[clase] != null ? delDia[clase] : costos[clase];
     if (c === null || costos.postre === null) faltaCosto = true;
-    const monto = (c || 0) + (costos.postre || 0);
+    const monto = (c || 0) + (costos.postre || 0) + (tipo === 'tacc' ? (costos.tacc || 0) : 0);
     [porProp[prop] = porProp[prop] || nuevo(), porDia[fecha] = porDia[fecha] || nuevo()].forEach(function (x) {
       x[tipo]++; x[comidaDe_(f[11]) === 'Cena' ? 'cenas' : 'almuerzos']++; x.costo += monto;
     });
@@ -749,7 +764,7 @@ function cabeceraHtml_(titulo, sub) {
 
 function htmlCostos_(r, costos) {
   let h = cabeceraHtml_('Costos del comedor del personal', 'Semana del ' + r.desde + ' al ' + r.hasta + '. Se cuentan los platos pedidos (sin los que avisaron que no venían).');
-  if (r.faltaCosto) h += '<p style="background:#fef7e0;color:#7a4100;padding:10px;border-radius:8px">Faltan costos por porción en la hoja Ajustes (B20 a B23): los importes están incompletos.</p>';
+  if (r.faltaCosto) h += '<p style="background:#fef7e0;color:#7a4100;padding:10px;border-radius:8px">Faltan costos: hay días sin costo en la hoja Menú (columnas W a Z) y sin costo de respaldo en Ajustes (B20, B21 o B23). Los importes están incompletos.</p>';
   h += '<p style="margin:0 0 12px"><b>Total de la semana: ' + plata_(r.faltaCosto && !r.total.costo ? null : r.total.costo) + '</b> · ' + (r.total.almuerzos + r.total.cenas) + ' platos (' + r.total.almuerzos + ' almuerzos, ' + r.total.cenas + ' cenas)' +
     (r.total.almuerzos + r.total.cenas ? ' · promedio ' + plata_(r.total.costo / (r.total.almuerzos + r.total.cenas)) + ' por plato' : '') + '</p>';
   h += '<h3 style="margin:0 0 6px">Por propiedad</h3>' + tablaHtml_(['Propiedad', 'Almuerzos', 'Cenas', 'Común', 'Vegetariano', 'Sin TACC', 'Costo'],
@@ -757,8 +772,8 @@ function htmlCostos_(r, costos) {
       .concat([['<b>Total</b>', r.total.almuerzos, r.total.cenas, r.total.comun, r.total.veg, r.total.tacc, '<b>' + plata_(r.total.costo) + '</b>']]));
   h += '<h3 style="margin:0 0 6px">Por día</h3>' + tablaHtml_(['Fecha', 'Almuerzos', 'Cenas', 'Costo'],
     Object.keys(r.porDia).sort(function (a, b) { return claveFecha_(a).localeCompare(claveFecha_(b)); }).map(function (f) { const x = r.porDia[f]; return [f, x.almuerzos, x.cenas, plata_(x.costo)]; }));
-  h += '<p style="color:#5f6368;font-size:13px">Costo por porción (hoja Ajustes): común ' + plata_(costos.comun) + ', vegetariano ' + plata_(costos.veg) + ', sin TACC ' + plata_(costos.tacc) + ', postre ' + plata_(costos.postre) +
-    '. Cada plato suma su costo más el postre. El detalle queda en la hoja Costos de la planilla.</p></div>';
+  h += '<p style="color:#5f6368;font-size:13px">Cada plato suma el costo por persona de ese día (hoja Menú, columnas W a Z) más el postre (' + plata_(costos.postre) + '). Los celíacos suman además el recargo sin TACC (' + plata_(costos.tacc) + '). Si un día no tiene costo, se usa el de Ajustes: común ' + plata_(costos.comun) + ', vegetariano ' + plata_(costos.veg) +
+    '. El detalle queda en la hoja Costos de la planilla.</p></div>';
   return h;
 }
 
@@ -792,7 +807,7 @@ function informeSemanal_(hoy, prueba) {
   const ped = hoja_(HOJA_PEDIDOS), per = hoja_(HOJA_PERSONAL);
   const pedidos = ped.getLastRow() > 1 ? ped.getRange(2, 1, ped.getLastRow() - 1, COLUMNAS_PEDIDOS).getValues() : [];
   const personal = per.getLastRow() > 1 ? per.getRange(2, 1, per.getLastRow() - 1, COLUMNAS_PERSONAL).getValues() : [];
-  const rc = armarCostos_(sumarDias_(lunes, -7), sumarDias_(lunes, -1), pedidos, costos);
+  const rc = armarCostos_(sumarDias_(lunes, -7), sumarDias_(lunes, -1), pedidos, costos, costosMenu_());
   const rp = armarCompras_(lunes, leerMenu_(aj), pedidos, personal, margen);
   const yo = prueba ? [Session.getEffectiveUser().getEmail()] : null;
   const pre = prueba ? '[Prueba] ' : '';
