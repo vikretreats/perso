@@ -13,7 +13,13 @@ const HOJA_PERSONAL = 'Personal';
 const HOJA_OPINIONES = 'Opiniones';
 const HOJA_ENVIOS = 'Envíos';
 // Ajustes, desde la fila 12: Propiedad | Correo del chef (uno o varios, separados por coma)
-const FILA_CHEFS_DESDE = 12, FILA_CHEFS_HASTA = 30;
+const FILA_CHEFS_DESDE = 12, FILA_CHEFS_HASTA = 17;
+// Ajustes, costos y compras: B20 costo común | B21 costo vegetariano | B22 costo sin TACC | B23 costo postre (fruta)
+// | B24 margen de compra (%) | B25 correos administración | B26 correos gerencia general | B27 correos compras
+const CELDA_COSTO_COMUN = 'B20', CELDA_COSTO_VEG = 'B21', CELDA_COSTO_TACC = 'B22', CELDA_COSTO_POSTRE = 'B23', CELDA_MARGEN = 'B24';
+const CELDA_CORREOS_ADMIN = 'B25', CELDA_CORREOS_GERENCIA = 'B26', CELDA_CORREOS_COMPRAS = 'B27';
+const HOJA_COSTOS = 'Costos', HOJA_COMPRAS = 'Compras';
+const DIAS_COMPRA = 14; // la lista de compras cubre dos semanas, de lunes a domingo de la semana siguiente
 const ZONA = 'America/Montevideo';
 
 // Ajustes: B4 hora de cierre (del día anterior) | B5 hoteles | B6 sectores | B7 cierre semanal | B8 clave de la cocina
@@ -596,10 +602,13 @@ function enviarResumenes() {
   }
 }
 
-/** Ejecutar UNA vez desde el editor: deja enviarResumenes corriendo sola cada 15 minutos. */
+/** Ejecutar UNA vez desde el editor: deja enviarResumenes cada 15 minutos e informeSemanal los lunes a las 08:00. */
 function instalarAvisos() {
-  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'enviarResumenes') ScriptApp.deleteTrigger(t); });
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (['enviarResumenes', 'informeSemanal'].indexOf(t.getHandlerFunction()) > -1) ScriptApp.deleteTrigger(t);
+  });
   ScriptApp.newTrigger('enviarResumenes').timeBased().everyMinutes(15).create();
+  ScriptApp.newTrigger('informeSemanal').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(8).nearMinute(0).inTimezone(ZONA).create();
   enviarResumenes();
 }
 
@@ -615,6 +624,200 @@ function probarResumen() {
   const r = armarResumen_(d, comida, prop, ped.getLastRow() > 1 ? ped.getRange(2, 1, ped.getLastRow() - 1, COLUMNAS_PEDIDOS).getValues() : [],
     per.getLastRow() > 1 ? per.getRange(2, 1, per.getLastRow() - 1, COLUMNAS_PERSONAL).getValues() : []);
   MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: '[Prueba] PERSO · ' + prop + ' · ' + comida + ' ' + d.fecha, body: textoResumen_(d, comida, prop, r), htmlBody: htmlResumen_(d, comida, prop, r), name: 'PERSO · Vik JI' });
+}
+
+/* ---------- Informe semanal: costos (administración y gerencia) y lista de compras (compras) ---------- */
+
+function numeroAjuste_(celda) {
+  const t = String(hoja_(HOJA_AJUSTES).getRange(celda).getValue()).replace(/[$\s]/g, '').replace(',', '.');
+  const n = Number(t);
+  return t !== '' && isFinite(n) && n >= 0 ? n : null;
+}
+function correosAjuste_(celda) {
+  return lista_(hoja_(HOJA_AJUSTES).getRange(celda).getDisplayValue()).filter(function (c) { return /^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(c); });
+}
+function claveFecha_(f) { const p = f.split('/'); return p[2] + p[1] + p[0]; }
+function sumarDias_(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
+function textoFecha_(d) { return Utilities.formatDate(d, ZONA, 'dd/MM/yyyy'); }
+function plata_(n) { return n === null ? '—' : '$ ' + Math.round(n).toLocaleString('es-UY'); }
+function tipoPorcion_(plato, restricciones) {
+  if (String(restricciones || '').indexOf('Celíaco') > -1) return 'tacc';
+  return plato === 'Vegetariano' ? 'veg' : 'comun';
+}
+
+/** Costos de una semana (de lunes a domingo) a partir de lo que pidió el personal. */
+function armarCostos_(desde, hasta, pedidos, costos) {
+  const kd = claveFecha_(textoFecha_(desde)), kh = claveFecha_(textoFecha_(hasta));
+  const porProp = {}, porDia = {};
+  const nuevo = function () { return { comun: 0, veg: 0, tacc: 0, almuerzos: 0, cenas: 0, costo: 0 }; };
+  let faltaCosto = false;
+  pedidos.forEach(function (f) {
+    const fecha = fechaTexto_(f[0]);
+    if (!fecha || f[4] === CANCELADO) return;
+    const k = claveFecha_(fecha);
+    if (k < kd || k > kh) return;
+    const prop = String(f[9] || '') || 'Sin lugar', tipo = tipoPorcion_(f[4], f[5]);
+    const c = costos[tipo];
+    if (c === null || costos.postre === null) faltaCosto = true;
+    const monto = (c || 0) + (costos.postre || 0);
+    [porProp[prop] = porProp[prop] || nuevo(), porDia[fecha] = porDia[fecha] || nuevo()].forEach(function (x) {
+      x[tipo]++; x[comidaDe_(f[11]) === 'Cena' ? 'cenas' : 'almuerzos']++; x.costo += monto;
+    });
+  });
+  const total = nuevo();
+  Object.keys(porProp).forEach(function (p) { ['comun', 'veg', 'tacc', 'almuerzos', 'cenas', 'costo'].forEach(function (k) { total[k] += porProp[p][k]; }); });
+  return { porProp: porProp, porDia: porDia, total: total, faltaCosto: faltaCosto, desde: textoFecha_(desde), hasta: textoFecha_(hasta) };
+}
+
+/** Lista de compras para los próximos 14 días: lo ya pedido más el margen; en las comidas sin pedidos, los anotados. */
+function armarCompras_(desde, menu, pedidos, personal, margen) {
+  const kd = claveFecha_(textoFecha_(desde)), kh = claveFecha_(textoFecha_(sumarDias_(desde, DIAS_COMPRA - 1)));
+  // Proporción de vegetarianos según lo pedido hasta ahora (si no hay datos, 20 %)
+  let v = 0, t = 0;
+  pedidos.forEach(function (f) { if (f[4] === 'Vegetariano') { v++; t++; } else if (f[4] === 'Común') t++; });
+  const partVeg = t >= 10 ? v / t : 0.2;
+  const anot = { Almuerzo: { total: 0, tacc: 0 }, Cena: { total: 0, tacc: 0 } };
+  personal.forEach(function (f) {
+    if (!soloNumeros_(f[0])) return;
+    comidasDe_(f[10]).forEach(function (c) { anot[c].total++; if (String(f[6] || '').indexOf('Celíaco') > -1) anot[c].tacc++; });
+  });
+  const conMargen = function (n) { return n ? Math.ceil(n * (1 + margen / 100)) : 0; };
+  const filas = [], insumos = {};
+  let fruta = 0;
+  const sumarInsumos = function (texto, porciones, plato) {
+    if (!porciones) return;
+    String(texto || '').split(/,| y /).map(function (x) { return x.trim().replace(/\.$/, ''); }).filter(function (x) { return x.length > 1; }).forEach(function (x) {
+      const k = x.charAt(0).toUpperCase() + x.slice(1).toLowerCase();
+      if (!insumos[k]) insumos[k] = { porciones: 0, platos: {} };
+      insumos[k].porciones += porciones; insumos[k].platos[plato] = true;
+    });
+  };
+  menu.dias.forEach(function (d) {
+    const k = claveFecha_(d.fecha);
+    if (k < kd || k > kh) return;
+    Object.keys(d.comidas).forEach(function (comida) {
+      const m = d.comidas[comida];
+      const p = { comun: 0, veg: 0, tacc: 0 };
+      pedidos.forEach(function (f) {
+        if (fechaTexto_(f[0]) !== d.fecha || comidaDe_(f[11]) !== comida || f[4] === CANCELADO) return;
+        p[tipoPorcion_(f[4], f[5])]++;
+      });
+      let estimado = false;
+      if (!p.comun && !p.veg && !p.tacc && anot[comida].total) {
+        estimado = true;
+        p.tacc = anot[comida].tacc;
+        const resto = anot[comida].total - p.tacc;
+        p.veg = Math.round(resto * partVeg);
+        p.comun = resto - p.veg;
+      }
+      const fila = { fecha: d.fecha, dia: d.dia, comida: comida, menu: m, estimado: estimado,
+        comun: conMargen(p.comun), veg: conMargen(p.veg), tacc: conMargen(p.tacc) };
+      fila.total = fila.comun + fila.veg + fila.tacc;
+      filas.push(fila);
+      fruta += fila.total;
+      sumarInsumos(m.ingComun, fila.comun, m.comun);
+      sumarInsumos(m.ingVegetariano, fila.veg, m.vegetariano);
+    });
+  });
+  const listaInsumos = Object.keys(insumos).sort().map(function (k) { return { insumo: k, porciones: insumos[k].porciones, platos: Object.keys(insumos[k].platos) }; });
+  return { filas: filas, insumos: listaInsumos, fruta: fruta, margen: margen, partVeg: partVeg, desde: textoFecha_(desde), hasta: textoFecha_(sumarDias_(desde, DIAS_COMPRA - 1)) };
+}
+
+const ESTILO_CELDA_ = 'padding:6px 10px;border-bottom:1px solid #e4e4e4;text-align:left;vertical-align:top';
+function tablaHtml_(cabeza, filas) {
+  return '<table style="border-collapse:collapse;margin-bottom:16px;width:100%"><tr style="background:#f4f4f2">' + cabeza.map(function (c) { return '<th style="' + ESTILO_CELDA_ + '">' + c + '</th>'; }).join('') + '</tr>' +
+    filas.map(function (f) { return '<tr>' + f.map(function (c) { return '<td style="' + ESTILO_CELDA_ + '">' + c + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>';
+}
+function cabeceraHtml_(titulo, sub) {
+  return '<div style="font-family:Arial,sans-serif;font-size:15px;color:#111;max-width:760px"><div style="font-size:20px;font-weight:bold;letter-spacing:.12em">VIK JI · <span style="color:#002fa7">PERSO</span></div>' +
+    '<h2 style="margin:12px 0 4px">' + titulo + '</h2><div style="color:#5f6368;margin-bottom:14px">' + sub + '</div>';
+}
+
+function htmlCostos_(r, costos) {
+  let h = cabeceraHtml_('Costos del comedor del personal', 'Semana del ' + r.desde + ' al ' + r.hasta + '. Se cuentan los platos pedidos (sin los que avisaron que no venían).');
+  if (r.faltaCosto) h += '<p style="background:#fef7e0;color:#7a4100;padding:10px;border-radius:8px">Faltan costos por porción en la hoja Ajustes (B20 a B23): los importes están incompletos.</p>';
+  h += '<p style="margin:0 0 12px"><b>Total de la semana: ' + plata_(r.faltaCosto && !r.total.costo ? null : r.total.costo) + '</b> · ' + (r.total.almuerzos + r.total.cenas) + ' platos (' + r.total.almuerzos + ' almuerzos, ' + r.total.cenas + ' cenas)' +
+    (r.total.almuerzos + r.total.cenas ? ' · promedio ' + plata_(r.total.costo / (r.total.almuerzos + r.total.cenas)) + ' por plato' : '') + '</p>';
+  h += '<h3 style="margin:0 0 6px">Por propiedad</h3>' + tablaHtml_(['Propiedad', 'Almuerzos', 'Cenas', 'Común', 'Vegetariano', 'Sin TACC', 'Costo'],
+    Object.keys(r.porProp).sort().map(function (p) { const x = r.porProp[p]; return [esc_(p), x.almuerzos, x.cenas, x.comun, x.veg, x.tacc, '<b>' + plata_(x.costo) + '</b>']; })
+      .concat([['<b>Total</b>', r.total.almuerzos, r.total.cenas, r.total.comun, r.total.veg, r.total.tacc, '<b>' + plata_(r.total.costo) + '</b>']]));
+  h += '<h3 style="margin:0 0 6px">Por día</h3>' + tablaHtml_(['Fecha', 'Almuerzos', 'Cenas', 'Costo'],
+    Object.keys(r.porDia).sort(function (a, b) { return claveFecha_(a).localeCompare(claveFecha_(b)); }).map(function (f) { const x = r.porDia[f]; return [f, x.almuerzos, x.cenas, plata_(x.costo)]; }));
+  h += '<p style="color:#5f6368;font-size:13px">Costo por porción (hoja Ajustes): común ' + plata_(costos.comun) + ', vegetariano ' + plata_(costos.veg) + ', sin TACC ' + plata_(costos.tacc) + ', postre ' + plata_(costos.postre) +
+    '. Cada plato suma su costo más el postre. El detalle queda en la hoja Costos de la planilla.</p></div>';
+  return h;
+}
+
+function htmlCompras_(c) {
+  let h = cabeceraHtml_('Lista de compras del comedor del personal', 'Para dos semanas: del ' + c.desde + ' al ' + c.hasta + '. Porciones con ' + c.margen + ' % de margen.');
+  if (!c.filas.length) return h + '<p>No hay menú cargado para esas fechas en la hoja Menú.</p></div>';
+  h += '<h3 style="margin:0 0 6px">Platos por día</h3>' + tablaHtml_(['Fecha', 'Comida', 'Plato común', 'Vegetariano', 'Sin TACC', 'Total'],
+    c.filas.map(function (f) {
+      return [esc_(f.dia) + ' ' + f.fecha.slice(0, 5) + (f.estimado ? '<br><span style="color:#b06000;font-size:12px">estimado</span>' : ''), f.comida,
+        f.comun + ' · ' + esc_(f.menu.comun), f.veg + ' · ' + esc_(f.menu.vegetariano), f.tacc ? f.tacc + (f.menu.sinTacc ? ' · ' + esc_(f.menu.sinTacc) : '') : '0', '<b>' + f.total + '</b>'];
+    }));
+  h += '<h3 style="margin:0 0 6px">Insumos</h3><p style="margin:0 0 8px;color:#5f6368">En cuántas porciones entra cada ingrediente, según los ingredientes cargados en la hoja Menú.</p>' +
+    tablaHtml_(['Insumo', 'Porciones', 'Platos'], c.insumos.map(function (i) { return [esc_(i.insumo), '<b>' + i.porciones + '</b>', esc_(i.platos.join(' · '))]; })
+      .concat([['Fruta de estación (postre)', '<b>' + c.fruta + '</b>', 'Todas las comidas']]));
+  h += '<p style="color:#5f6368;font-size:13px">"Estimado": esa comida todavía no tiene pedidos, así que se calculó con los anotados que hacen esa comida (con ' + Math.round(c.partVeg * 100) + ' % vegetariano). La lista completa queda en la hoja Compras de la planilla.</p></div>';
+  return h;
+}
+
+/** Lunes a las 08:00: costos de la semana que terminó (administración y gerencia) y compras para las dos semanas que empiezan (compras). */
+function informeSemanal() { informeSemanal_(new Date(), false); }
+
+/** Para probar: manda los dos correos a tu propia cuenta, sin escribir en las hojas Costos ni Compras. */
+function probarInforme() { informeSemanal_(new Date(), true); }
+
+function informeSemanal_(hoy, prueba) {
+  const aj = ajustes_();
+  const lunes = sumarDias_(hoy, -((hoy.getDay() + 6) % 7));
+  const costos = { comun: numeroAjuste_(CELDA_COSTO_COMUN), veg: numeroAjuste_(CELDA_COSTO_VEG), tacc: numeroAjuste_(CELDA_COSTO_TACC), postre: numeroAjuste_(CELDA_COSTO_POSTRE) };
+  const margenAj = numeroAjuste_(CELDA_MARGEN);
+  const margen = margenAj === null ? 10 : margenAj;
+  const ped = hoja_(HOJA_PEDIDOS), per = hoja_(HOJA_PERSONAL);
+  const pedidos = ped.getLastRow() > 1 ? ped.getRange(2, 1, ped.getLastRow() - 1, COLUMNAS_PEDIDOS).getValues() : [];
+  const personal = per.getLastRow() > 1 ? per.getRange(2, 1, per.getLastRow() - 1, COLUMNAS_PERSONAL).getValues() : [];
+  const rc = armarCostos_(sumarDias_(lunes, -7), sumarDias_(lunes, -1), pedidos, costos);
+  const rp = armarCompras_(lunes, leerMenu_(aj), pedidos, personal, margen);
+  const yo = prueba ? [Session.getEffectiveUser().getEmail()] : null;
+  const pre = prueba ? '[Prueba] ' : '';
+
+  const destCostos = yo || correosAjuste_(CELDA_CORREOS_ADMIN).concat(correosAjuste_(CELDA_CORREOS_GERENCIA));
+  if (destCostos.length) MailApp.sendEmail({
+    to: destCostos.join(','), name: 'PERSO · Vik JI',
+    subject: pre + 'PERSO · Costos de la semana ' + rc.desde.slice(0, 5) + ' al ' + rc.hasta.slice(0, 5) + ': ' + plata_(rc.total.costo) + ' (' + (rc.total.almuerzos + rc.total.cenas) + ' platos)',
+    body: 'Costos del comedor del personal, semana del ' + rc.desde + ' al ' + rc.hasta + ': ' + plata_(rc.total.costo) + ', ' + (rc.total.almuerzos + rc.total.cenas) + ' platos. El detalle está en la versión HTML de este correo y en la hoja Costos.',
+    htmlBody: htmlCostos_(rc, costos)
+  });
+  const destCompras = yo || correosAjuste_(CELDA_CORREOS_COMPRAS);
+  if (destCompras.length) MailApp.sendEmail({
+    to: destCompras.join(','), name: 'PERSO · Vik JI',
+    subject: pre + 'PERSO · Lista de compras del ' + rp.desde.slice(0, 5) + ' al ' + rp.hasta.slice(0, 5),
+    body: 'Lista de compras del comedor del personal para el ' + rp.desde + ' al ' + rp.hasta + '. El detalle está en la versión HTML de este correo y en la hoja Compras.',
+    htmlBody: htmlCompras_(rp)
+  });
+  if (prueba) return;
+
+  // Hoja Costos: una fila por propiedad y semana (se agrega abajo)
+  const hc = hoja_(HOJA_COSTOS);
+  const filasC = Object.keys(rc.porProp).sort().map(function (p) {
+    const x = rc.porProp[p];
+    return ["'" + rc.desde, "'" + rc.hasta, p, x.almuerzos, x.cenas, x.comun, x.veg, x.tacc, x.almuerzos + x.cenas, Math.round(x.costo), ahora_()];
+  });
+  if (filasC.length) hc.getRange(hc.getLastRow() + 1, 1, filasC.length, 11).setValues(filasC);
+  // Hoja Compras: se reemplaza con la lista nueva
+  const hp = hoja_(HOJA_COMPRAS);
+  if (hp.getLastRow() > 2) hp.getRange(3, 1, hp.getLastRow() - 2, 8).clearContent();
+  hp.getRange('A1').setValue('Lista de compras del ' + rp.desde + ' al ' + rp.hasta + ' (margen ' + margen + ' %). Generada el ' + Utilities.formatDate(new Date(), ZONA, 'dd/MM/yyyy HH:mm') + '.');
+  const filasP = rp.filas.map(function (f) {
+    return ["'" + f.fecha, f.dia, f.comida, f.menu.comun, f.comun, f.menu.vegetariano, f.veg, f.tacc];
+  });
+  filasP.push(['', '', '', '', '', '', '', '']);
+  filasP.push(['Insumo', 'Porciones', 'Platos', '', '', '', '', '']);
+  rp.insumos.forEach(function (i) { filasP.push([i.insumo, i.porciones, i.platos.join(' · '), '', '', '', '', '']); });
+  filasP.push(['Fruta de estación (postre)', rp.fruta, 'Todas las comidas', '', '', '', '', '']);
+  hp.getRange(3, 1, filasP.length, 8).setValues(filasP);
 }
 
 /**
