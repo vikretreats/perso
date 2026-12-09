@@ -1,7 +1,7 @@
 /**
  * PERSO: el comedor del personal de Vik JI.
- * Cada empleado avisa desde el celular qué va a almorzar cada día (plato común o vegetariano)
- * o que no va a comer, y la cocina ve las cantidades por día y por hotel.
+ * Cada empleado avisa desde el celular qué va a comer cada día en el almuerzo y/o la cena
+ * (plato común o vegetariano) o que no va a comer, y la cocina ve las cantidades por día, comida y hotel.
  * Todo se guarda en la planilla "PERSO - Comedor del personal Vik JI".
  * Se publica como app web que se ejecuta con la cuenta del responsable, así nadie necesita acceso a la planilla.
  */
@@ -14,21 +14,29 @@ const HOJA_OPINIONES = 'Opiniones';
 const ZONA = 'America/Montevideo';
 
 // Ajustes: B4 hora de cierre (del día anterior) | B5 hoteles | B6 sectores | B7 cierre semanal | B8 clave de la cocina
-const CELDA_HORA = 'B4', CELDA_HOTELES = 'B5', CELDA_SECTORES = 'B6', CELDA_SEMANAL = 'B7', CELDA_CLAVE = 'B8';
+// | B9 hora de cierre de la cena (del mismo día; vacío = igual que el almuerzo)
+const CELDA_HORA = 'B4', CELDA_HOTELES = 'B5', CELDA_SECTORES = 'B6', CELDA_SEMANAL = 'B7', CELDA_CLAVE = 'B8', CELDA_HORA_CENA = 'B9';
 // Menú, desde la fila 4: Fecha | Día | Plato común | Plato vegetariano | Sin TACC | Postre del día | Ingredientes común | Ingredientes vegetariano
+// | (I a N: conteos del almuerzo) | O Cena común | P Cena vegetariana | Q Cena sin TACC | (R a V: conteos de la cena)
 const FILA_MENU_DESDE = 4, FILA_MENU_HASTA = 40;
-// Pedidos: Fecha | Día | Nombre | Celular | Plato | Restricciones | Detalle | Elegido el | Actualizado el | Hotel | Sector
-const COLUMNAS_PEDIDOS = 11;
-// Personal: Celular | WhatsApp | Nombre | Hotel | Sector | Recibe el menú | Restricciones | Detalle | Se registró el | Actualizado el
-const COLUMNAS_PERSONAL = 10;
+// Pedidos: Fecha | Día | Nombre | Celular | Plato | Restricciones | Detalle | Elegido el | Actualizado el | Hotel | Sector | Comida
+const COLUMNAS_PEDIDOS = 12;
+// Personal: Celular | WhatsApp | Nombre | Hotel | Sector | Recibe el menú | Restricciones | Detalle | Se registró el | Actualizado el | Comidas
+const COLUMNAS_PERSONAL = 11;
 // Opiniones: Fecha | Nombre | Celular | Tema | Comentario | Leída | Hotel
 const COLUMNAS_OPINIONES = 7;
 
 const PLATOS = ['Común', 'Vegetariano'];
+const COMIDAS = ['Almuerzo', 'Cena'];
 const CANCELADO = 'Cancelado';
 const RESTRICCIONES = ['Celíaco (sin TACC)', 'Vegano', 'Sin lactosa', 'Diabetes (sin azúcar)', 'Bajo en sal', 'Alergia', 'Otra'];
 const PIDEN_DETALLE = ['Alergia', 'Otra'];
 const TEMAS_OPINION = ['La comida', 'Las porciones', 'El horario', 'La app', 'Otra cosa'];
+
+/** La comida de un pedido: las filas sin dato son del almuerzo. */
+function comidaDe_(v) { return String(v || '').trim() === 'Cena' ? 'Cena' : 'Almuerzo'; }
+/** Comidas que hace una persona, a partir del texto de Personal (vacío = solo almuerzo). */
+function comidasDe_(v) { const l = lista_(v).filter(function (c) { return COMIDAS.indexOf(c) > -1; }); return l.length ? l : ['Almuerzo']; }
 
 function doGet() {
   return HtmlService.createHtmlOutput('<p style="font-family:sans-serif;font-size:18px;padding:24px">PERSO se usa desde la app: <a href="https://shermidauru.github.io/perso/" target="_top">abrir PERSO</a>.</p>')
@@ -72,7 +80,10 @@ function ajustes_() {
   const a = hoja_(HOJA_AJUSTES);
   const h = Number(a.getRange(CELDA_HORA).getValue());
   const s = Number(a.getRange(CELDA_SEMANAL).getValue());
+  const hcTexto = String(a.getRange(CELDA_HORA_CENA).getValue()).trim();
+  const hc = Number(hcTexto);
   return {
+    horaCena: (hcTexto !== '' && isFinite(hc) && hc >= 0 && hc <= 23) ? Math.floor(hc) : null,
     hora: (isFinite(h) && h >= 0 && h <= 23) ? Math.floor(h) : 18,
     hoteles: lista_(a.getRange(CELDA_HOTELES).getValue()),
     sectores: lista_(a.getRange(CELDA_SECTORES).getValue()),
@@ -93,23 +104,36 @@ function cierre_(fecha, hora, semanal) {
   return c;
 }
 
+/** La cena cierra el mismo día a la hora de B9; si B9 está vacía, igual que el almuerzo. */
+function cierreCena_(fecha, aj) {
+  if (aj.horaCena === null) return cierre_(fecha, aj.hora, aj.semanal);
+  const p = fecha.split('/');
+  let c = new Date(Number(p[2]), Number(p[1]) - 1, Number(p[0]), aj.horaCena, 0, 0);
+  if (aj.semanal) { const cs = cierre_(fecha, aj.hora, aj.semanal); if (cs.getTime() < c.getTime()) c = cs; }
+  return c;
+}
+
 function leerMenu_(aj) {
   aj = aj || ajustes_();
-  const filas = hoja_(HOJA_MENU).getRange(FILA_MENU_DESDE, 1, FILA_MENU_HASTA - FILA_MENU_DESDE + 1, 8).getValues();
+  const filas = hoja_(HOJA_MENU).getRange(FILA_MENU_DESDE, 1, FILA_MENU_HASTA - FILA_MENU_DESDE + 1, 17).getValues();
   const ahora = new Date();
   const dias = [];
+  const t = function (v) { return String(v == null ? '' : v).trim(); };
+  const armar = function (c, x) {
+    x.cerrado = ahora.getTime() >= c.getTime();
+    x.cierra = Utilities.formatDate(c, ZONA, 'dd/MM') + ' a las ' + Utilities.formatDate(c, ZONA, 'HH:mm');
+    return x;
+  };
   filas.forEach(function (f) {
     const fecha = fechaTexto_(f[0]);
-    if (!fecha || (!f[2] && !f[3])) return;
-    const c = cierre_(fecha, aj.hora, aj.semanal);
-    dias.push({
-      fecha: fecha, dia: String(f[1]), comun: String(f[2]), vegetariano: String(f[3]), sinTacc: String(f[4]),
-      postre: String(f[5] || '').trim(), ingComun: String(f[6] || '').trim(), ingVegetariano: String(f[7] || '').trim(),
-      cerrado: ahora.getTime() >= c.getTime(),
-      cierra: Utilities.formatDate(c, ZONA, 'dd/MM') + ' a las ' + Utilities.formatDate(c, ZONA, 'HH:mm')
-    });
+    if (!fecha) return;
+    const comidas = {};
+    if (t(f[2]) || t(f[3])) comidas.Almuerzo = armar(cierre_(fecha, aj.hora, aj.semanal), { comun: t(f[2]), vegetariano: t(f[3]), sinTacc: t(f[4]), postre: t(f[5]), ingComun: t(f[6]), ingVegetariano: t(f[7]) });
+    if (t(f[14]) || t(f[15])) comidas.Cena = armar(cierreCena_(fecha, aj), { comun: t(f[14]), vegetariano: t(f[15]), sinTacc: t(f[16]), postre: '', ingComun: '', ingVegetariano: '' });
+    if (!comidas.Almuerzo && !comidas.Cena) return;
+    dias.push({ fecha: fecha, dia: t(f[1]), comidas: comidas, cerrado: (!comidas.Almuerzo || comidas.Almuerzo.cerrado) && (!comidas.Cena || comidas.Cena.cerrado) });
   });
-  return { dias: dias, hora: ('0' + aj.hora).slice(-2) + ':00', semanal: aj.semanal };
+  return { dias: dias, hora: ('0' + aj.hora).slice(-2) + ':00', horaCena: aj.horaCena === null ? '' : ('0' + aj.horaCena).slice(-2) + ':00', semanal: aj.semanal };
 }
 
 function validarPersona_(datos) {
@@ -137,6 +161,12 @@ function validarLugar_(datos, aj) {
   return { hotel: hotel, sector: sector };
 }
 
+function validarComidas_(datos) {
+  const l = (Array.isArray(datos.comidas) ? datos.comidas : []).filter(function (c) { return COMIDAS.indexOf(c) > -1; });
+  if (!l.length) throw new Error('Elegí si comés almuerzo, cena o las dos.');
+  return COMIDAS.filter(function (c) { return l.indexOf(c) > -1; });
+}
+
 /** Busca a una persona en Personal. Devuelve { fila, valores } o null. */
 function buscarPersona_(cel) {
   const hoja = hoja_(HOJA_PERSONAL);
@@ -156,7 +186,7 @@ function guardarPersona_(p, cambios) {
   const alta = v ? "'" + (v[8] instanceof Date ? Utilities.formatDate(v[8], ZONA, 'dd/MM/yyyy HH:mm') : String(v[8])) : ahora_();
   const fila = ["'" + p.cel, "'" + whatsapp_(p.cel), p.nombre, val('hotel', 3, ''), val('sector', 4, ''),
     cambios.acepta === undefined ? (v ? v[5] : 'No') : (cambios.acepta ? 'Sí' : 'No'),
-    val('restricciones', 6, ''), val('detalle', 7, ''), alta, ahora_()];
+    val('restricciones', 6, ''), val('detalle', 7, ''), alta, ahora_(), cambios.comidas ? cambios.comidas.join(', ') : (v ? v[10] : 'Almuerzo')];
   if (actual) {
     hoja.getRange(actual.fila, 1, 1, COLUMNAS_PERSONAL).setValues([fila]);
   } else {
@@ -164,36 +194,37 @@ function guardarPersona_(p, cambios) {
     if (ultima + 1 > hoja.getMaxRows()) hoja.insertRowsAfter(hoja.getMaxRows(), 500);
     hoja.getRange(ultima + 1, 1, 1, COLUMNAS_PERSONAL).setValues([fila]);
   }
-  return { nuevo: !actual, hotel: fila[3], sector: fila[4] };
+  return { nuevo: !actual, hotel: fila[3], sector: fila[4], comidas: comidasDe_(fila[10]) };
 }
 
 /** Pasa nombre, restricciones, hotel y sector a los pedidos de los días que siguen abiertos. */
 function actualizarPedidosAbiertos_(p, r, lugar, aj) {
   const abiertos = {};
-  leerMenu_(aj).dias.forEach(function (d) { if (!d.cerrado) abiertos[d.fecha] = true; });
+  leerMenu_(aj).dias.forEach(function (d) { Object.keys(d.comidas).forEach(function (c) { if (!d.comidas[c].cerrado) abiertos[d.fecha + '|' + c] = true; }); });
   const pedidos = hoja_(HOJA_PEDIDOS);
   const ultima = pedidos.getLastRow();
   if (ultima < 2) return;
-  pedidos.getRange(2, 1, ultima - 1, 5).getValues().forEach(function (f, i) {
-    if (soloNumeros_(f[3]) === p.cel && abiertos[fechaTexto_(f[0])]) {
+  pedidos.getRange(2, 1, ultima - 1, COLUMNAS_PEDIDOS).getValues().forEach(function (f, i) {
+    if (soloNumeros_(f[3]) === p.cel && abiertos[fechaTexto_(f[0]) + '|' + comidaDe_(f[11])]) {
       pedidos.getRange(i + 2, 3, 1, 5).setValues([[p.nombre, "'" + p.cel, f[4], r.texto, r.detalle]]);
       pedidos.getRange(i + 2, 10, 1, 2).setValues([[lugar.hotel, lugar.sector]]);
     }
   });
 }
 
-/** Alta o cambio de datos de un empleado. datos = { nombre, celular, hotel, sector, acepta, restricciones, detalle } */
+/** Alta o cambio de datos de un empleado. datos = { nombre, celular, hotel, sector, comidas, acepta, restricciones, detalle } */
 function registrarPersona(datos) {
   datos = datos || {};
   const p = validarPersona_(datos);
   const aj = ajustes_();
   const lugar = validarLugar_(datos, aj);
   const r = validarRestricciones_(datos);
+  const comidas = validarComidas_(datos);
   const candado = LockService.getScriptLock();
   candado.waitLock(20000);
   let res;
   try {
-    res = guardarPersona_(p, { hotel: lugar.hotel, sector: lugar.sector, acepta: datos.acepta === true, restricciones: r.texto, detalle: r.detalle });
+    res = guardarPersona_(p, { hotel: lugar.hotel, sector: lugar.sector, comidas: comidas, acepta: datos.acepta === true, restricciones: r.texto, detalle: r.detalle });
     actualizarPedidosAbiertos_(p, r, lugar, aj);
     SpreadsheetApp.flush();
   } finally {
@@ -214,9 +245,12 @@ function obtenerMenu(celular) {
     const pedidos = hoja_(HOJA_PEDIDOS);
     if (pedidos.getLastRow() > 1) {
       const fechas = datos.dias.map(function (d) { return d.fecha; });
-      pedidos.getRange(2, 1, pedidos.getLastRow() - 1, 5).getValues().forEach(function (f) {
+      pedidos.getRange(2, 1, pedidos.getLastRow() - 1, COLUMNAS_PEDIDOS).getValues().forEach(function (f) {
         const fecha = fechaTexto_(f[0]);
-        if (soloNumeros_(f[3]) === cel && fechas.indexOf(fecha) > -1) datos.elegidos[fecha] = { plato: String(f[4]) };
+        if (soloNumeros_(f[3]) === cel && fechas.indexOf(fecha) > -1) {
+          if (!datos.elegidos[fecha]) datos.elegidos[fecha] = {};
+          datos.elegidos[fecha][comidaDe_(f[11])] = String(f[4]);
+        }
       });
     }
   }
@@ -225,7 +259,7 @@ function obtenerMenu(celular) {
 
 /**
  * Guarda lo que eligió la persona para uno o más días abiertos.
- * datos = { nombre, celular, hotel, sector, restricciones, detalle, elecciones: [{ fecha, plato }] }
+ * datos = { nombre, celular, hotel, sector, restricciones, detalle, elecciones: [{ fecha, comida, plato }] }
  */
 function guardarSemana(datos) {
   datos = datos || {};
@@ -235,8 +269,11 @@ function guardarSemana(datos) {
   const menu = leerMenu_(aj);
   const porFecha = {};
   menu.dias.forEach(function (d) { porFecha[d.fecha] = d; });
-  const elecciones = (Array.isArray(datos.elecciones) ? datos.elecciones : []).filter(function (e) {
-    return e && porFecha[e.fecha] && !porFecha[e.fecha].cerrado && PLATOS.indexOf(e.plato) > -1;
+  const elecciones = (Array.isArray(datos.elecciones) ? datos.elecciones : []).map(function (e) {
+    return e ? { fecha: String(e.fecha || ''), comida: comidaDe_(e.comida), plato: e.plato } : null;
+  }).filter(function (e) {
+    const d = e && porFecha[e.fecha], c = d && d.comidas[e.comida];
+    return c && !c.cerrado && PLATOS.indexOf(e.plato) > -1;
   });
   if (!elecciones.length) throw new Error('Ese día ya cerró o no está en el menú.');
   const candado = LockService.getScriptLock();
@@ -248,16 +285,16 @@ function guardarSemana(datos) {
     const pedidos = hoja_(HOJA_PEDIDOS);
     const ultima = pedidos.getLastRow();
     const indice = {};
-    if (ultima > 1) pedidos.getRange(2, 1, ultima - 1, 4).getValues().forEach(function (f, i) { indice[fechaTexto_(f[0]) + '|' + soloNumeros_(f[3])] = i + 2; });
+    if (ultima > 1) pedidos.getRange(2, 1, ultima - 1, COLUMNAS_PEDIDOS).getValues().forEach(function (f, i) { indice[fechaTexto_(f[0]) + '|' + soloNumeros_(f[3]) + '|' + comidaDe_(f[11])] = i + 2; });
     const nuevas = [];
     elecciones.forEach(function (e) {
-      const fila = indice[e.fecha + '|' + p.cel];
+      const fila = indice[e.fecha + '|' + p.cel + '|' + e.comida];
       if (fila) {
         pedidos.getRange(fila, 3, 1, 5).setValues([[p.nombre, "'" + p.cel, e.plato, r.texto, r.detalle]]);
         pedidos.getRange(fila, 9).setValue(ahora_());
         pedidos.getRange(fila, 10, 1, 2).setValues([[lugar.hotel, lugar.sector]]);
       } else {
-        nuevas.push(["'" + e.fecha, porFecha[e.fecha].dia, p.nombre, "'" + p.cel, e.plato, r.texto, r.detalle, ahora_(), ahora_(), lugar.hotel, lugar.sector]);
+        nuevas.push(["'" + e.fecha, porFecha[e.fecha].dia, p.nombre, "'" + p.cel, e.plato, r.texto, r.detalle, ahora_(), ahora_(), lugar.hotel, lugar.sector, e.comida]);
       }
     });
     if (nuevas.length) {
@@ -269,25 +306,27 @@ function guardarSemana(datos) {
   } finally {
     candado.releaseLock();
   }
-  return { guardados: elecciones.map(function (e) { return { fecha: e.fecha, plato: e.plato }; }) };
+  return { guardados: elecciones.map(function (e) { return { fecha: e.fecha, comida: e.comida, plato: e.plato }; }) };
 }
 
-/** "No voy a almorzar": deja el día como Cancelado, así la cocina lo descuenta. datos = { nombre, celular, fecha } */
+/** "No voy": deja esa comida del día como Cancelado, así la cocina lo descuenta. datos = { nombre, celular, fecha, comida } */
 function cancelarDia(datos) {
   datos = datos || {};
   const p = validarPersona_(datos);
   const aj = ajustes_();
+  const comida = comidaDe_(datos.comida);
   const d = leerMenu_(aj).dias.filter(function (x) { return x.fecha === String(datos.fecha || ''); })[0];
-  if (!d) throw new Error('No encuentro ese día en el menú.');
-  if (d.cerrado) throw new Error('Ese día ya cerró. Se podía cancelar hasta el ' + d.cierra + '.');
+  const cm = d && d.comidas[comida];
+  if (!cm) throw new Error('No encuentro ese día en el menú.');
+  if (cm.cerrado) throw new Error('Ya cerró. Se podía avisar hasta el ' + cm.cierra + '.');
   const candado = LockService.getScriptLock();
   candado.waitLock(20000);
   try {
     const pedidos = hoja_(HOJA_PEDIDOS);
     const ultima = pedidos.getLastRow();
     let fila = 0;
-    if (ultima > 1) pedidos.getRange(2, 1, ultima - 1, 4).getValues().forEach(function (f, i) {
-      if (!fila && fechaTexto_(f[0]) === d.fecha && soloNumeros_(f[3]) === p.cel) fila = i + 2;
+    if (ultima > 1) pedidos.getRange(2, 1, ultima - 1, COLUMNAS_PEDIDOS).getValues().forEach(function (f, i) {
+      if (!fila && fechaTexto_(f[0]) === d.fecha && soloNumeros_(f[3]) === p.cel && comidaDe_(f[11]) === comida) fila = i + 2;
     });
     if (fila) {
       pedidos.getRange(fila, 5).setValue(CANCELADO);
@@ -296,13 +335,13 @@ function cancelarDia(datos) {
       const persona = buscarPersona_(p.cel);
       if (ultima + 1 > pedidos.getMaxRows()) pedidos.insertRowsAfter(pedidos.getMaxRows(), 500);
       pedidos.getRange(ultima + 1, 1, 1, COLUMNAS_PEDIDOS).setValues([["'" + d.fecha, d.dia, p.nombre, "'" + p.cel, CANCELADO, '', '', ahora_(), ahora_(),
-        persona ? persona.valores[3] : '', persona ? persona.valores[4] : '']]);
+        persona ? persona.valores[3] : '', persona ? persona.valores[4] : '', comida]]);
     }
     SpreadsheetApp.flush();
   } finally {
     candado.releaseLock();
   }
-  return { fecha: d.fecha, plato: CANCELADO };
+  return { fecha: d.fecha, comida: comida, plato: CANCELADO };
 }
 
 /** Opinión o sugerencia. datos = { nombre, celular, tema, texto } */
@@ -355,38 +394,45 @@ function cocinaDatos(clave) {
   const aj = ajustes_();
   const menu = leerMenu_(aj);
   const hoteles = aj.hoteles.slice();
-  // Personal anotado por hotel
-  const anotados = {}, total = { todos: 0 };
-  hoteles.forEach(function (h) { anotados[h] = 0; });
+  // Personal anotado por hotel y por comida (según lo que marcó cada uno: almuerzo, cena o las dos)
+  const anotados = { Almuerzo: {}, Cena: {} }, total = { Almuerzo: 0, Cena: 0 };
+  const sumarHotel = function (h) { if (hoteles.indexOf(h) < 0) hoteles.push(h); COMIDAS.forEach(function (c) { if (anotados[c][h] === undefined) anotados[c][h] = 0; }); };
+  hoteles.forEach(sumarHotel);
   const per = hoja_(HOJA_PERSONAL);
-  if (per.getLastRow() > 1) per.getRange(2, 1, per.getLastRow() - 1, 5).getValues().forEach(function (f) {
+  if (per.getLastRow() > 1) per.getRange(2, 1, per.getLastRow() - 1, COLUMNAS_PERSONAL).getValues().forEach(function (f) {
     if (!soloNumeros_(f[0])) return;
     const h = String(f[3] || '') || 'Sin hotel';
-    if (anotados[h] === undefined) { anotados[h] = 0; hoteles.push(h); }
-    anotados[h]++; total.todos++;
+    sumarHotel(h);
+    comidasDe_(f[10]).forEach(function (c) { anotados[c][h]++; total[c]++; });
   });
+  const vacio = function () { return { comun: 0, veg: 0, celiacos: 0, cancelados: 0 }; };
   const porFecha = {};
   const dias = menu.dias.map(function (d) {
-    const x = { fecha: d.fecha, dia: d.dia, comun: d.comun, vegetariano: d.vegetariano, sinTacc: d.sinTacc, postre: d.postre, cerrado: d.cerrado, cierra: d.cierra, porHotel: {}, especiales: [] };
-    hoteles.forEach(function (h) { x.porHotel[h] = { comun: 0, veg: 0, celiacos: 0, cancelados: 0 }; });
+    const x = { fecha: d.fecha, dia: d.dia, comidas: {} };
+    Object.keys(d.comidas).forEach(function (c) {
+      const m = d.comidas[c];
+      x.comidas[c] = { comun: m.comun, vegetariano: m.vegetariano, sinTacc: m.sinTacc, postre: m.postre, cerrado: m.cerrado, cierra: m.cierra, porHotel: {}, especiales: [] };
+      hoteles.forEach(function (h) { x.comidas[c].porHotel[h] = vacio(); });
+    });
     porFecha[d.fecha] = x;
     return x;
   });
   const ped = hoja_(HOJA_PEDIDOS);
   if (ped.getLastRow() > 1) ped.getRange(2, 1, ped.getLastRow() - 1, COLUMNAS_PEDIDOS).getValues().forEach(function (f) {
     const d = porFecha[fechaTexto_(f[0])];
-    if (!d) return;
+    const m = d && d.comidas[comidaDe_(f[11])];
+    if (!m) return;
     const h = String(f[9] || '') || 'Sin hotel';
-    if (!d.porHotel[h]) { d.porHotel[h] = { comun: 0, veg: 0, celiacos: 0, cancelados: 0 }; if (hoteles.indexOf(h) < 0) hoteles.push(h); }
-    const c = d.porHotel[h];
+    if (!m.porHotel[h]) { m.porHotel[h] = vacio(); sumarHotel(h); }
+    const c = m.porHotel[h];
     if (f[4] === CANCELADO) { c.cancelados++; return; }
     if (f[4] === 'Vegetariano') c.veg++; else c.comun++;
     const r = String(f[5] || '');
     if (r.indexOf('Celíaco') > -1) c.celiacos++;
-    if (r) d.especiales.push({ nombre: String(f[2]), hotel: h, sector: String(f[10] || ''), plato: String(f[4]), restricciones: r, detalle: String(f[6] || '') });
+    if (r) m.especiales.push({ nombre: String(f[2]), hotel: h, sector: String(f[10] || ''), plato: String(f[4]), restricciones: r, detalle: String(f[6] || '') });
   });
-  dias.forEach(function (d) { d.especiales.sort(function (a, b) { return a.hotel.localeCompare(b.hotel) || a.nombre.localeCompare(b.nombre); }); });
-  return { dias: dias, hoteles: hoteles, anotados: anotados, totalAnotados: total.todos, hora: menu.hora, mensajes: leerOpiniones_(), actualizado: Utilities.formatDate(new Date(), ZONA, 'dd/MM/yyyy HH:mm') };
+  dias.forEach(function (d) { Object.keys(d.comidas).forEach(function (c) { d.comidas[c].especiales.sort(function (a, b) { return a.hotel.localeCompare(b.hotel) || a.nombre.localeCompare(b.nombre); }); }); });
+  return { dias: dias, hoteles: hoteles, anotados: anotados, totalAnotados: total, hora: menu.hora, horaCena: menu.horaCena, mensajes: leerOpiniones_(), actualizado: Utilities.formatDate(new Date(), ZONA, 'dd/MM/yyyy HH:mm') };
 }
 
 function leerOpiniones_() {

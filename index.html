@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>PERSO · Vik JI</title>
-<meta name="description" content="Comedor del personal de Vik JI: avisá qué vas a almorzar cada día.">
+<meta name="description" content="Comedor del personal de Vik JI: avisá qué vas a comer cada día, almuerzo y/o cena.">
 <meta name="theme-color" content="#ffffff">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32">
@@ -79,6 +79,15 @@
   .cab-dia h2 { margin:0; font-size:22px; }
   .cab-dia .n { font-size:14px; color:var(--gris); white-space:nowrap; margin-top:5px; }
   .hasta { font-size:13px; color:var(--gris); margin-bottom:12px; }
+  .etapas { display:flex; gap:8px; margin-bottom:10px; }
+  .etapas button { flex:1; border:0; border-radius:12px; padding:11px 8px; font-size:16px; font-weight:700; background:#e6e6e3; color:#555; }
+  .etapas button.activa { background:var(--azul); color:#fff; }
+  .etapas button.hecha { background:var(--verdeclaro); color:var(--verde); }
+  .etapas button.no { background:#eceff1; color:#80868b; }
+  .dia-res .fila-com { display:flex; gap:10px; align-items:center; padding:8px 0; border-top:1px solid var(--linea); }
+  .dia-res .cab + .fila-com { border-top:0; }
+  .dia-res .fila-com .que { flex:1; font-size:15px; line-height:1.25; }
+  .dia-res .fila-com .que small { display:block; color:var(--gris); font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; }
   .tarjeta { position:relative; background:#fff; border:3px solid transparent; border-radius:18px; overflow:hidden; margin-bottom:14px; box-shadow:0 1px 3px rgba(0,0,0,.08); cursor:pointer; }
   .tarjeta img.foto { width:100%; aspect-ratio:16/9; object-fit:cover; display:block; background:#eee; }
   .tarjeta .cuerpo { padding:12px 14px 14px; }
@@ -187,10 +196,11 @@
   var SECTORES_BASE = ['Cocina', 'Housekeeping', 'Mantenimiento', 'Recepción', 'Salón y bar', 'Spa', 'Administración', 'Seguridad', 'Jardinería'];
 
   var menu = null, vista = 'cargando', ocupado = false;
-  var yo = { nombre: '', celular: '', hotel: '', sector: '', restricciones: [], detalle: '', acepta: false, registrado: false };
+  var COMIDAS = ['Almuerzo', 'Cena'];
+  var yo = { nombre: '', celular: '', hotel: '', sector: '', comidas: ['Almuerzo'], restricciones: [], detalle: '', acepta: false, registrado: false };
   var elecciones = {}, guardando = {};
   var borrador = null;
-  var pasoFecha = null;
+  var paso = { fecha: null, comida: 'Almuerzo' };
   var opinion = { tema: '', texto: '' };
   var recienTerminado = false;
 
@@ -198,7 +208,7 @@
   function leer(k) { try { var t = localStorage.getItem(k); return t ? JSON.parse(t) : null; } catch (e) { return null; } }
   function guardarLs(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function guardarYo() { guardarLs('perso-yo', yo); }
-  function guardarElecciones() { guardarLs('perso-elecciones', elecciones); }
+  function guardarElecciones() { guardarLs('perso-elecciones2', elecciones); }
   function primerNombre() { return String(yo.nombre).trim().split(' ')[0]; }
   function celiaco() { return yo.restricciones.indexOf('Celíaco (sin TACC)') > -1; }
   function hoteles() { return menu && menu.hoteles && menu.hoteles.length ? menu.hoteles : HOTELES_BASE; }
@@ -287,7 +297,11 @@
     return llamar('obtenerMenu', [yo.registrado ? yo.celular : '']).then(function (d) {
       menu = d; guardarLs('perso-menu', d);
       if (yo.registrado) {
-        Object.keys(d.elegidos || {}).forEach(function (f) { if (!guardando[f]) elecciones[f] = d.elegidos[f]; });
+        Object.keys(d.elegidos || {}).forEach(function (f) {
+          var e = d.elegidos[f] || {};
+          if (!elecciones[f]) elecciones[f] = {};
+          Object.keys(e).forEach(function (c) { if (!guardando[f + '|' + c]) elecciones[f][c] = e[c]; });
+        });
         guardarElecciones();
       }
       if (vista === 'cargando') vista = yo.registrado ? 'inicio' : 'datos';
@@ -299,7 +313,8 @@
     var y = leer('perso-yo');
     if (y && typeof y === 'object') { for (var k in yo) if (k in y) yo[k] = y[k]; }
     if (!Array.isArray(yo.restricciones)) yo.restricciones = [];
-    elecciones = leer('perso-elecciones') || {};
+    if (!Array.isArray(yo.comidas) || !yo.comidas.length) yo.comidas = ['Almuerzo'];
+    elecciones = leer('perso-elecciones2') || {};
     var m = leer('perso-menu');
     if (m) menu = m;
     if (yo.registrado && yo.nombre && yo.celular) { if (m) { vista = 'inicio'; dibujar(); } }
@@ -314,9 +329,9 @@
   function pantallaDatos() {
     var primera = !yo.registrado;
     pasos(primera ? 1 : 0);
-    if (!borrador) borrador = { nombre: yo.nombre, celular: yo.celular, hotel: yo.hotel, sector: yo.sector, sectorOtro: !!(yo.sector && sectores().indexOf(yo.sector) < 0), acepta: yo.acepta, restricciones: yo.restricciones.slice(), detalle: yo.detalle };
+    if (!borrador) borrador = { nombre: yo.nombre, celular: yo.celular, hotel: yo.hotel, sector: yo.sector, sectorOtro: !!(yo.sector && sectores().indexOf(yo.sector) < 0), comidas: yo.comidas.slice(), acepta: yo.acepta, restricciones: yo.restricciones.slice(), detalle: yo.detalle };
     barra(primera ? '<button class="boton" id="btnSeguir" onclick="seguirDatos()">Seguir</button>' : '<button class="boton" id="btnSeguir" onclick="guardarMisDatos()">Guardar mis datos</button>', !primera);
-    var h = '<div class="explica">' + (primera ? '¡Hola! Acá avisás qué vas a almorzar en el comedor del personal, así la cocina prepara lo justo. Anotate con tus datos: <b>se hace una sola vez</b>.' : 'Tus datos. Cambiá lo que necesites y tocá <b>Guardar mis datos</b>.') + '</div>';
+    var h = '<div class="explica">' + (primera ? '¡Hola! Acá avisás qué vas a comer en el comedor del personal, así la cocina prepara lo justo. Anotate con tus datos: <b>se hace una sola vez</b>.' : 'Tus datos. Cambiá lo que necesites y tocá <b>Guardar mis datos</b>.') + '</div>';
     h += '<div class="caja"><label class="campo" for="nombre">Tu nombre y apellido</label><input type="text" id="nombre" autocomplete="name" value="' + esc(borrador.nombre) + '" placeholder="Ej.: María Pérez" oninput="borrador.nombre=this.value">' +
       '<label class="campo" for="celular">Tu celular</label><input type="tel" id="celular" inputmode="numeric" autocomplete="tel" value="' + esc(borrador.celular) + '" placeholder="Ej.: 099 123 456" oninput="borrador.celular=this.value" style="margin-bottom:4px"></div>';
     h += '<div class="caja"><label class="campo">¿En qué hotel trabajás?<small>Si trabajás en más de uno, elegí donde estás la mayoría de los días.</small></label><div class="hoteles">' +
@@ -327,7 +342,9 @@
       sectores().map(function (s) { return '<option value="' + esc(s) + '"' + (v === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') +
       '<option value="__otro"' + (otro ? ' selected' : '') + '>Otro…</option></select>';
     if (otro) h += '<input type="text" id="sector" maxlength="60" value="' + esc(borrador.sector) + '" placeholder="Escribí tu sector" oninput="borrador.sector=this.value">';
-    h += '</div><div class="caja">' + marca('acepta', borrador.acepta, 'Quiero recibir el menú por WhatsApp', 'Te llega a este celular. Lo podés sacar cuando quieras desde Mis datos.') + '</div>';
+    h += '</div><div class="caja"><label class="campo">¿Qué comidas hacés en el comedor?<small>Marcá una o las dos. Igual cualquier día podés pedir la otra.</small></label>' +
+      marca('cAlmuerzo', borrador.comidas.indexOf('Almuerzo') > -1, 'Almuerzo') + marca('cCena', borrador.comidas.indexOf('Cena') > -1, 'Cena') +
+      '</div><div class="caja">' + marca('acepta', borrador.acepta, 'Quiero recibir el menú por WhatsApp', 'Te llega a este celular. Lo podés sacar cuando quieras desde Mis datos.') + '</div>';
     if (!primera) h += '<div class="titulo-grupo">Restricciones</div>' + listaRestricciones() + '<button class="boton sec" style="width:100%;margin-top:6px" onclick="verCreditos()">Créditos de las fotos</button>';
     return h;
   }
@@ -341,7 +358,12 @@
     return '<button type="button" class="marca' + (si ? ' si' : '') + '" id="' + id + '" onclick="tocarMarca(\'' + id + '\')"><span class="tilde">' + (si ? '✓' : '') + '</span><span>' + esc(texto) + (ayuda ? '<small>' + esc(ayuda) + '</small>' : '') + '</span></button>';
   }
   function tocarMarca(id) {
-    if (id === 'acepta') borrador.acepta = !borrador.acepta;
+    if (id === 'cAlmuerzo' || id === 'cCena') {
+      var c = id.slice(1), p0 = borrador.comidas.indexOf(c);
+      if (p0 > -1) borrador.comidas.splice(p0, 1); else borrador.comidas.push(c);
+      borrador.comidas = COMIDAS.filter(function (x) { return borrador.comidas.indexOf(x) > -1; });
+    }
+    else if (id === 'acepta') borrador.acepta = !borrador.acepta;
     else if (id === 'ninguna') { borrador.restricciones = []; borrador.detalle = ''; }
     else {
       var r = RESTRICCIONES[Number(id.slice(1))], p = borrador.restricciones.indexOf(r);
@@ -366,6 +388,7 @@
     if (hoteles().indexOf(borrador.hotel) < 0) { avisar('Elegí en qué hotel trabajás.', true); return null; }
     var s = String(borrador.sector || '').trim();
     if (s.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g, '').length < 2) { avisar(borrador.sectorOtro ? 'Escribí tu sector.' : 'Elegí tu sector.', true); return null; }
+    if (!borrador.comidas.length) { avisar('Marcá si comés almuerzo, cena o las dos.', true); return null; }
     if (borrador.restricciones.some(function (r) { return PIDEN_DETALLE.indexOf(r) > -1; }) && !String(borrador.detalle).trim()) { avisar('Escribí el detalle de tu alergia o restricción.', true); return null; }
     return { nombre: n, celular: c, hotel: borrador.hotel, sector: s };
   }
@@ -382,9 +405,9 @@
     ocupado = true;
     var b = document.getElementById('btnSeguir'); if (b) { b.disabled = true; b.textContent = 'Guardando…'; }
     var celularCambio = v.celular !== yo.celular;
-    llamar('registrarPersona', [{ nombre: v.nombre, celular: v.celular, hotel: v.hotel, sector: v.sector, acepta: borrador.acepta, restricciones: borrador.restricciones, detalle: borrador.detalle }]).then(function () {
+    llamar('registrarPersona', [{ nombre: v.nombre, celular: v.celular, hotel: v.hotel, sector: v.sector, comidas: borrador.comidas, acepta: borrador.acepta, restricciones: borrador.restricciones, detalle: borrador.detalle }]).then(function () {
       ocupado = false;
-      yo.nombre = v.nombre; yo.celular = v.celular; yo.hotel = v.hotel; yo.sector = v.sector; yo.acepta = borrador.acepta; yo.restricciones = borrador.restricciones.slice();
+      yo.nombre = v.nombre; yo.celular = v.celular; yo.hotel = v.hotel; yo.sector = v.sector; yo.comidas = borrador.comidas.slice(); yo.acepta = borrador.acepta; yo.restricciones = borrador.restricciones.slice();
       yo.detalle = borrador.restricciones.some(function (r) { return PIDEN_DETALLE.indexOf(r) > -1; }) ? String(borrador.detalle).trim() : '';
       yo.registrado = true; guardarYo(); borrador = null;
       if (celularCambio) { elecciones = {}; guardarElecciones(); }
@@ -396,32 +419,44 @@
       avisar(e.message, true);
     });
   }
-  function terminarRegistro() { enviarDatos(function () { avisar('¡Listo, ' + primerNombre() + '! Ya podés avisar qué almorzás.'); }, 'Listo, entrar'); }
+  function terminarRegistro() { enviarDatos(function () { avisar('¡Listo, ' + primerNombre() + '! Ya podés avisar qué comés.'); }, 'Listo, entrar'); }
   function guardarMisDatos() { enviarDatos(function () { avisar('Tus datos quedaron guardados.'); }, 'Guardar mis datos'); }
 
   // ---------- Ayudas del menú ----------
-  function abiertos() { return (menu ? menu.dias || [] : []).filter(function (d) { return !d.cerrado; }); }
-  function elegido(d) { var e = elecciones[d.fecha]; return e && e.plato && e.plato !== 'Cancelado' ? e : null; }
-  function cancelado(d) { var e = elecciones[d.fecha]; return !!(e && e.plato === 'Cancelado'); }
-  function resuelto(d) { return !!(elegido(d) || cancelado(d)); }
-  function diaPorFecha(f) { return (menu ? menu.dias || [] : []).filter(function (d) { return d.fecha === f; })[0]; }
-  function nombrePlato(d, plato) { return plato === 'Vegetariano' ? d.vegetariano : d.comun; }
+  // Cada día puede tener almuerzo, cena o las dos. Lo elegido se guarda por día y por comida: elecciones[fecha][comida] = 'Común' | 'Vegetariano' | 'Cancelado'.
+  function dias() { return menu ? menu.dias || [] : []; }
+  function comidasDe(d) { return COMIDAS.filter(function (c) { return d.comidas && d.comidas[c]; }); }
+  function abierta(d, c) { return !!(d.comidas && d.comidas[c] && !d.comidas[c].cerrado); }
+  function eleccion(d, c) { return (elecciones[d.fecha] || {})[c] || ''; }
+  function elegido(d, c) { var e = eleccion(d, c); return e && e !== 'Cancelado' ? e : ''; }
+  function cancelado(d, c) { return eleccion(d, c) === 'Cancelado'; }
+  function hace(c) { return yo.comidas.indexOf(c) > -1; }
+  function enCurso(d, c) { return !!guardando[d.fecha + '|' + c]; }
+  function abiertos() { return dias().filter(function (d) { return comidasDe(d).some(function (c) { return abierta(d, c); }); }); }
+  // Las comidas abiertas que la persona hace (almuerzo, cena o las dos), en orden: son las que la app le pide avisar.
+  function turnos() { var l = []; abiertos().forEach(function (d) { comidasDe(d).forEach(function (c) { if (abierta(d, c) && hace(c)) l.push({ d: d, c: c }); }); }); return l; }
+  function faltan() { return turnos().filter(function (t) { return !eleccion(t.d, t.c); }); }
+  function diaListo(d) { var t = comidasDe(d).filter(function (c) { return abierta(d, c) && hace(c); }); return t.length > 0 && t.every(function (c) { return eleccion(d, c); }); }
+  function diaPorFecha(f) { return dias().filter(function (d) { return d.fecha === f; })[0]; }
+  function nombrePlato(d, c, plato) { var m = d.comidas[c]; return plato === 'Vegetariano' ? m.vegetariano : m.comun; }
   function nombreDia(d) { return d.dia + ' ' + d.fecha.slice(0, 5); }
+  function verbo(c) { return c === 'Cena' ? 'cenar' : 'almorzar'; }
+  function primeraFoto(d) { var c = comidasDe(d)[0]; return c ? [foto(d.comidas[c].comun), foto(d.comidas[c].vegetariano)] : ['fotos/plato.jpg', 'fotos/postre.jpg']; }
 
   // ---------- Inicio ----------
   function pantallaInicio() {
     pasos(0); barra('', true);
     if (!menu) return '<div class="cargando">Cargando el menú…</div>';
-    var ab = abiertos(), hechos = ab.filter(resuelto).length, prox = ab[0] || (menu.dias || [])[menu.dias.length - 1];
-    var fotos = prox ? [foto(prox.comun), foto(prox.vegetariano)] : ['fotos/plato.jpg', 'fotos/postre.jpg'];
-    var h = '<div class="portada"><div class="fotos">' + fotos.map(function (f) { return '<img src="' + f + '" alt="">'; }).join('') + '</div>' +
+    var ab = abiertos(), t = turnos(), hechos = t.length - faltan().length, prox = ab[0] || dias()[dias().length - 1];
+    var h = '<div class="portada"><div class="fotos">' + (prox ? primeraFoto(prox) : ['fotos/plato.jpg', 'fotos/postre.jpg']).map(function (f) { return '<img src="' + f + '" alt="">'; }).join('') + '</div>' +
       '<div class="texto"><div class="hola">Hola, ' + esc(primerNombre()) + '</div><div class="prox">' + (prox ? (ab.length ? 'Lo próximo: ' + esc(nombreDia(prox)) : 'Por ahora no hay días abiertos') : 'Todavía no hay menú cargado') + '</div></div></div>';
     if (!yo.hotel || !yo.sector) h += '<div class="alerta">Falta un dato: <b>tu hotel y tu sector</b>, para que la cocina sepa dónde se come.<button class="boton sec" style="width:100%;margin-top:10px" onclick="ir(\'datos\')">Completar mis datos</button></div>';
-    if (ab.length) {
-      h += '<div class="progreso"><b>' + (hechos === ab.length ? '¡Ya avisaste todos los días!' : 'Avisaste ' + hechos + ' de ' + ab.length + ' días') + '</b>' +
-        '<div class="barra"><div style="width:' + Math.round(hechos / ab.length * 100) + '%"></div></div></div>';
+    if (t.length) {
+      h += '<div class="progreso"><b>' + (hechos === t.length ? '¡Ya avisaste todo!' : 'Avisaste ' + hechos + ' de ' + t.length + (t.length === 1 ? ' comida' : ' comidas')) + '</b>' +
+        '<div class="barra"><div style="width:' + Math.round(hechos / t.length * 100) + '%"></div></div>' +
+        '<div style="font-size:13px;color:#5f6368;margin-top:6px">Hacés ' + esc(yo.comidas.join(' y ').toLowerCase()) + ' en el comedor. Lo cambiás en Mis datos.</div></div>';
     }
-    h += botonGrande('elegir', '¿Qué vas a almorzar?', hechos < ab.length ? 'Común o vegetariano, día por día' : 'Podés cambiar lo que elegiste', true);
+    h += botonGrande('elegir', '¿Qué vas a comer?', hechos < t.length ? 'Común o vegetariano, día por día' : 'Podés cambiar lo que elegiste', true);
     h += botonGrande('pedido', 'Mi semana', 'Lo que avisaste para cada día');
     h += botonGrande('opinion', 'Dejanos tu opinión', 'Lo lee la gente de la cocina');
     return h;
@@ -430,11 +465,14 @@
     return '<button class="grande' + (prin ? ' prin' : '') + '" onclick="ir(\'' + v + '\')"><span class="ic">' + svg(v) + '</span><span>' + esc(t) + '<small>' + esc(s) + '</small></span><span class="flecha-d">›</span></button>';
   }
 
-  // ---------- Elegir: día por día ----------
-  function empezarEleccion(fecha) {
-    var ab = abiertos();
-    var d = (fecha && diaPorFecha(fecha)) || ab.filter(function (x) { return !resuelto(x); })[0] || ab[0];
-    pasoFecha = d ? d.fecha : null;
+  // ---------- Elegir: día por día y comida por comida ----------
+  function empezarEleccion(fecha, comida) {
+    var d = fecha && diaPorFecha(fecha);
+    if (d) { var cs = comidasDe(d); paso = { fecha: d.fecha, comida: comida && d.comidas[comida] ? comida : (cs.filter(function (c) { return abierta(d, c) && hace(c) && !eleccion(d, c); })[0] || cs.filter(function (c) { return abierta(d, c); })[0] || cs[0]) }; return; }
+    var f = faltan()[0] || turnos()[0];
+    if (f) { paso = { fecha: f.d.fecha, comida: f.c }; return; }
+    var a = abiertos()[0];
+    paso = a ? { fecha: a.fecha, comida: comidasDe(a).filter(function (c) { return abierta(a, c); })[0] } : { fecha: null, comida: 'Almuerzo' };
   }
 
   function pantallaElegir() {
@@ -443,119 +481,132 @@
     var ab = abiertos();
     if (!ab.length) {
       barra('<button class="boton" onclick="ir(\'pedido\')">Ver mi semana</button>', true);
-      return '<div class="caja">Por ahora no hay días abiertos para avisar. ' + ((menu.dias || []).length ? 'En <b>Mi semana</b> ves lo que avisaste.' : 'Todavía no está cargado el menú.') + '</div>';
+      return '<div class="caja">Por ahora no hay días abiertos para avisar. ' + (dias().length ? 'En <b>Mi semana</b> ves lo que avisaste.' : 'Todavía no está cargado el menú.') + '</div>';
     }
-    var d = diaPorFecha(pasoFecha);
-    if (!d || d.cerrado) { empezarEleccion(); d = diaPorFecha(pasoFecha); }
-    var pos = ab.indexOf(d), e = elegido(d) || {}, ultimo = pos === ab.length - 1;
+    var d = diaPorFecha(paso.fecha);
+    if (!d || ab.indexOf(d) < 0) { empezarEleccion(); d = diaPorFecha(paso.fecha); }
+    if (!d.comidas[paso.comida]) empezarEleccion(d.fecha);
+    var c = paso.comida, m = d.comidas[c], e = elegido(d, c), pos = ab.indexOf(d);
     var h = '<div class="chips">' + ab.map(function (x) {
-      return '<button class="' + (x === d ? 'activa' : elegido(x) ? 'ok' : cancelado(x) ? 'cancel' : '') + '" onclick="irADia(\'' + x.fecha + '\')">' + (x === d ? '' : elegido(x) ? '✓ ' : cancelado(x) ? '✕ ' : '') + esc(x.dia.slice(0, 3)) + ' ' + esc(x.fecha.slice(0, 5)) + '</button>';
+      return '<button class="' + (x === d ? 'activa' : diaListo(x) ? 'ok' : '') + '" onclick="irADia(\'' + x.fecha + '\')">' + (x !== d && diaListo(x) ? '✓ ' : '') + esc(x.dia.slice(0, 3)) + ' ' + esc(x.fecha.slice(0, 5)) + '</button>';
     }).join('') + '</div>';
-    h += '<div class="cab-dia"><h2>' + esc(d.dia) + ' ' + esc(d.fecha.slice(0, 5)) + '</h2>' + (guardando[d.fecha] ? '<span class="guardando-txt">Guardando…</span>' : '<span class="n">Día ' + (pos + 1) + ' de ' + ab.length + '</span>') + '</div>';
-    h += '<div class="hasta">Podés avisar o cambiar hasta el ' + esc(d.cierra) + '</div>';
+    h += '<div class="cab-dia"><h2>' + esc(d.dia) + ' ' + esc(d.fecha.slice(0, 5)) + '</h2>' + (enCurso(d, c) ? '<span class="guardando-txt">Guardando…</span>' : '<span class="n">Día ' + (pos + 1) + ' de ' + ab.length + '</span>') + '</div>';
+    var cs = comidasDe(d);
+    if (cs.length > 1) h += '<div class="etapas">' + cs.map(function (x) {
+      var cl = x === c ? 'activa' : cancelado(d, x) ? 'no' : elegido(d, x) ? 'hecha' : '';
+      return '<button class="' + cl + '" onclick="irAComida(\'' + x + '\')">' + x + (x !== c && elegido(d, x) ? ' ✓' : x !== c && cancelado(d, x) ? ' ✕' : '') + '</button>';
+    }).join('') + '</div>';
+    else h += '<div class="titulo-grupo" style="margin-top:0">' + c + '</div>';
+    if (m.cerrado) {
+      h += '<div class="caja">' + (c === 'Cena' ? 'La cena' : 'El almuerzo') + ' de este día ya cerró. ' + (e ? 'Avisaste: <b>' + esc(nombrePlato(d, c, e)) + '</b>.' : cancelado(d, c) ? 'Avisaste que no venías.' : 'No avisaste.') + '</div>';
+      barra('<button class="boton sec" onclick="terminar()">Terminar</button><button class="boton" onclick="siguiente()">Siguiente ›</button>', true);
+      return h;
+    }
+    h += '<div class="hasta">Podés avisar o cambiar hasta el ' + esc(m.cierra) + '</div>';
+    if (!hace(c)) h += '<div class="explica">Marcaste que no hacés la ' + c.toLowerCase() + ' en el comedor, pero si este día la querés, elegí un plato.</div>';
     if (yo.restricciones.indexOf('Vegano') > -1) h += '<div class="alerta">Marcaste que sos vegano: elegí el vegetariano y la cocina lo prepara sin huevo ni lácteos.</div>';
-    if (cancelado(d)) h += '<div class="alerta"><b>Avisaste que este día no almorzás.</b> Si cambiás de idea, elegí un plato.</div>';
-    h += tarjetaPlato(d, 'Común', e.plato === 'Común') + tarjetaPlato(d, 'Vegetariano', e.plato === 'Vegetariano');
-    if (d.postre) h += '<div class="postre-dia"><img src="' + foto(d.postre, true) + '" alt="" loading="lazy"><div><small>Postre del día</small>' + esc(d.postre) + (yo.restricciones.indexOf('Diabetes (sin azúcar)') > -1 ? '<div style="font-size:13px;color:#5f6368">Para vos, sin azúcar agregada.</div>' : '') + '</div></div>';
-    if (!cancelado(d)) h += '<button class="boton sec" style="width:100%;margin-bottom:14px" onclick="pedirCancelar(\'' + d.fecha + '\')">No voy a almorzar este día</button>';
-    barra(ultimo ? '<button class="boton" onclick="terminar()">Terminar ✓</button>'
-                 : '<button class="boton sec" onclick="terminar()">Terminar</button><button class="boton" onclick="siguienteDia()">Siguiente día ›</button>', true);
+    if (cancelado(d, c)) h += '<div class="alerta"><b>Avisaste que este día no vas a ' + verbo(c) + '.</b> Si cambiás de idea, elegí un plato.</div>';
+    h += tarjetaPlato(d, c, 'Común', e === 'Común') + tarjetaPlato(d, c, 'Vegetariano', e === 'Vegetariano');
+    if (m.postre) h += '<div class="postre-dia"><img src="' + foto(m.postre, true) + '" alt="" loading="lazy"><div><small>Postre del día</small>' + esc(m.postre) + (yo.restricciones.indexOf('Diabetes (sin azúcar)') > -1 ? '<div style="font-size:13px;color:#5f6368">Para vos, sin azúcar agregada.</div>' : '') + '</div></div>';
+    if (!cancelado(d, c)) h += '<button class="boton sec" style="width:100%;margin-bottom:14px" onclick="pedirCancelar(\'' + d.fecha + '\',\'' + c + '\')">No voy a ' + verbo(c) + ' este día</button>';
+    var hay = proximo();
+    barra(hay ? '<button class="boton sec" onclick="terminar()">Terminar</button><button class="boton" onclick="siguiente()">Siguiente ›</button>' : '<button class="boton" onclick="terminar()">Terminar ✓</button>', true);
     return h;
   }
 
-  function tarjetaPlato(d, plato, sel) {
-    var nom = nombrePlato(d, plato), ing = plato === 'Vegetariano' ? d.ingVegetariano : d.ingComun;
+  function tarjetaPlato(d, c, plato, sel) {
+    var m = d.comidas[c], nom = nombrePlato(d, c, plato), ing = plato === 'Vegetariano' ? m.ingVegetariano : m.ingComun;
     return '<div class="tarjeta' + (sel ? ' elegida' : '') + '" role="button" onclick="elegirPlato(\'' + plato + '\')"><img class="foto" src="' + foto(nom) + '" alt="" loading="lazy">' +
       '<button class="info" onclick="event.stopPropagation();verInfo(\'' + plato + '\')">+ info</button><span class="marca-ok">✓</span>' +
       '<div class="cuerpo"><div class="tipo ' + (plato === 'Común' ? 'c' : 'v') + '">' + (plato === 'Común' ? 'Plato común' : 'Plato vegetariano') + '</div><div class="nom">' + esc(nom) + '</div>' +
-      (ing ? '<div class="ing">' + esc(ing) + '</div>' : '') + (celiaco() && d.sinTacc ? '<div class="nota">Sin TACC ese día: ' + esc(d.sinTacc) + '</div>' : '') + '</div></div>';
+      (ing ? '<div class="ing">' + esc(ing) + '</div>' : '') + (celiaco() && m.sinTacc ? '<div class="nota">Sin TACC: ' + esc(m.sinTacc) + '</div>' : '') + '</div></div>';
   }
 
   function verInfo(plato) {
-    var d = diaPorFecha(pasoFecha); if (!d) return;
-    var nom = nombrePlato(d, plato), ing = plato === 'Vegetariano' ? d.ingVegetariano : d.ingComun;
+    var d = diaPorFecha(paso.fecha); if (!d || !d.comidas[paso.comida]) return;
+    var m = d.comidas[paso.comida], nom = nombrePlato(d, paso.comida, plato), ing = plato === 'Vegetariano' ? m.ingVegetariano : m.ingComun;
     var h = '<img class="foto-info" src="' + foto(nom) + '" alt="">' + lineaCredito(foto(nom)) + '<h3>' + esc(nom) + '</h3>' +
       '<div class="titulo-grupo">Ingredientes</div><div style="font-size:16px;line-height:1.5;margin-bottom:12px">' + esc(ing || 'La cocina todavía no cargó los ingredientes de este plato.') + '</div>';
-    if (d.sinTacc) h += '<div class="titulo-grupo">Versión sin TACC</div><div style="font-size:16px;line-height:1.5;margin-bottom:12px">' + esc(d.sinTacc) + '</div>';
+    if (m.sinTacc) h += '<div class="titulo-grupo">Versión sin TACC</div><div style="font-size:16px;line-height:1.5;margin-bottom:12px">' + esc(m.sinTacc) + '</div>';
     if (yo.restricciones.indexOf('Vegano') > -1 && plato === 'Vegetariano') h += '<div class="alerta">Para vos se prepara sin huevo ni lácteos.</div>';
     guia(h, false, '<button class="boton" onclick="cerrarGuia();elegirPlato(\'' + plato + '\')">Elegir este plato</button><button class="boton sec" style="width:100%" onclick="cerrarGuia()">Cerrar</button>');
   }
 
-  function irADia(f) { pasoFecha = f; dibujar(); }
-  function siguienteDia() {
-    var ab = abiertos(), d = diaPorFecha(pasoFecha), i = ab.indexOf(d);
-    if (i < ab.length - 1) { pasoFecha = ab[i + 1].fecha; dibujar(); } else terminar();
+  function irADia(f) { empezarEleccion(f); dibujar(); }
+  function irAComida(c) { paso.comida = c; dibujar(); }
+  // Lo que sigue después de la comida en pantalla: la próxima comida abierta que la persona hace.
+  function proximo() {
+    var ab = abiertos(), i = ab.indexOf(diaPorFecha(paso.fecha)), ci = COMIDAS.indexOf(paso.comida);
+    return turnos().filter(function (t) { var j = ab.indexOf(t.d); return j > i || (j === i && COMIDAS.indexOf(t.c) > ci); })[0] || null;
   }
+  function siguiente() { var t = proximo(); if (t) { paso = { fecha: t.d.fecha, comida: t.c }; dibujar(); } else terminar(); }
   function terminar() { recienTerminado = true; vista = 'pedido'; dibujar(); }
 
-  function elegirPlato(plato) {
-    var d = diaPorFecha(pasoFecha); if (!d || d.cerrado) return;
-    var antes = elecciones[d.fecha] ? { plato: elecciones[d.fecha].plato } : null;
-    elecciones[d.fecha] = { plato: plato };
-    guardando[d.fecha] = (guardando[d.fecha] || 0) + 1; guardarElecciones(); dibujar(true);
-    llamar('guardarSemana', [{ nombre: yo.nombre, celular: yo.celular, hotel: yo.hotel || undefined, sector: yo.sector || undefined, restricciones: yo.restricciones, detalle: yo.detalle, elecciones: [{ fecha: d.fecha, plato: plato }] }]).then(function (r) {
-      if (!--guardando[d.fecha]) delete guardando[d.fecha];
+  function guardarEleccion(d, c, valor, llamada, okTexto) {
+    var k = d.fecha + '|' + c;
+    if (!elecciones[d.fecha]) elecciones[d.fecha] = {};
+    var antes = elecciones[d.fecha][c];
+    elecciones[d.fecha][c] = valor;
+    guardando[k] = (guardando[k] || 0) + 1; guardarElecciones(); dibujar(true);
+    llamada.then(function (r) {
+      if (!--guardando[k]) delete guardando[k];
       var g = r && r.guardados && r.guardados[0];
-      if (g && !guardando[d.fecha]) elecciones[d.fecha] = { plato: g.plato };
+      if (g && !guardando[k]) elecciones[d.fecha][c] = g.plato;
       guardarElecciones(); dibujar(true);
+      if (okTexto) avisar(okTexto);
     }, function (err) {
-      if (!--guardando[d.fecha]) delete guardando[d.fecha];
-      if (antes) elecciones[d.fecha] = antes; else delete elecciones[d.fecha];
+      if (!--guardando[k]) delete guardando[k];
+      if (antes) elecciones[d.fecha][c] = antes; else delete elecciones[d.fecha][c];
       guardarElecciones(); dibujar(true);
       avisar(err.message, true);
     });
+  }
+
+  function elegirPlato(plato) {
+    var d = diaPorFecha(paso.fecha), c = paso.comida; if (!d || !abierta(d, c)) return;
+    guardarEleccion(d, c, plato, llamar('guardarSemana', [{ nombre: yo.nombre, celular: yo.celular, hotel: yo.hotel || undefined, sector: yo.sector || undefined, restricciones: yo.restricciones, detalle: yo.detalle, elecciones: [{ fecha: d.fecha, comida: c, plato: plato }] }]));
   }
 
   // ---------- Mi semana ----------
   function pantallaPedido() {
     pasos(0);
     if (!menu) { barra('', true); return '<div class="cargando">Cargando el menú…</div>'; }
-    var dias = menu.dias || [];
-    var ab = abiertos(), faltan = ab.filter(function (d) { return !resuelto(d); }), enCurso = Object.keys(guardando).length > 0;
+    var t = turnos(), fl = faltan(), ocupadoAhora = Object.keys(guardando).length > 0;
     var h = '';
-    if (ab.length && !faltan.length) {
+    if (t.length && !fl.length) {
       h += '<div class="listo"><div class="check">✓</div><b>' + (recienTerminado ? '¡Listo, ' + esc(primerNombre()) + '!' : '¡Ya avisaste todo!') + '</b>' +
-        (enCurso ? 'Guardando lo último…' : 'La cocina ya sabe qué almorzás. Tocá un día si querés cambiarlo.') + '</div>';
+        (ocupadoAhora ? 'Guardando lo último…' : 'La cocina ya sabe qué comés. Tocá una comida si querés cambiarla.') + '</div>';
       barra('', true);
-    } else if (faltan.length) {
-      h += '<div class="falta"><b>Te ' + (faltan.length === 1 ? 'falta avisar 1 día' : 'faltan avisar ' + faltan.length + ' días') + '.</b> Si no avisás, la cocina no sabe si venís y puede no alcanzar.</div>';
+    } else if (fl.length) {
+      h += '<div class="falta"><b>Te ' + (fl.length === 1 ? 'falta avisar 1 comida' : 'faltan avisar ' + fl.length + ' comidas') + '.</b> Si no avisás, la cocina no sabe si venís y puede no alcanzar.</div>';
       barra('<button class="boton" onclick="elegirFalta()">Avisar lo que falta</button>', true);
     } else barra('', true);
-    if (!dias.length) return h + '<div class="caja">Todavía no está cargado el menú.</div>';
-    dias.forEach(function (d) {
-      var e = elegido(d), can = cancelado(d);
-      var estado = guardando[d.fecha] ? '<span class="guardando-txt">Guardando…</span>' : can ? '<span class="estado cancelado">No almuerzo</span>' : e ? '<span class="estado ok">Avisado ✓</span>' : d.cerrado ? '<span class="estado cerrado">Cerrado</span>' : '<span class="estado falta">Falta avisar</span>';
-      h += '<div class="dia-res"' + (d.cerrado ? '' : ' role="button" onclick="cambiarDia(\'' + d.fecha + '\')"') + '><div class="cab"><b>' + esc(nombreDia(d)) + '</b>' + estado + '</div>';
-      if (can) h += '<div class="vacio">' + (d.cerrado ? 'Avisaste que no almorzabas.' : 'Avisaste que no almorzás. Tocá acá si cambiás de idea, hasta el ' + esc(d.cierra) + '.') + '</div>';
-      else if (e) { var nom = nombrePlato(d, e.plato); h += '<div class="item"><img src="' + foto(nom) + '" alt="" loading="lazy"><div><small>' + (e.plato === 'Común' ? 'Plato común' : 'Vegetariano') + '</small>' + esc(nom) + '</div></div>'; }
-      else h += '<div class="vacio">' + (d.cerrado ? 'No avisaste para este día.' : 'Tocá acá para avisar. Tenés hasta el ' + esc(d.cierra) + '.') + '</div>';
-      if (!d.cerrado && !can) h += '<button class="cancelar-dia" onclick="event.stopPropagation();pedirCancelar(\'' + d.fecha + '\')">No voy a almorzar este día</button>';
+    if (!dias().length) return h + '<div class="caja">Todavía no está cargado el menú.</div>';
+    dias().forEach(function (d) {
+      h += '<div class="dia-res"><div class="cab"><b>' + esc(nombreDia(d)) + '</b></div>';
+      comidasDe(d).forEach(function (c) {
+        var m = d.comidas[c], e = elegido(d, c), can = cancelado(d, c);
+        var estado = enCurso(d, c) ? '<span class="guardando-txt">Guardando…</span>' : can ? '<span class="estado cancelado">No voy</span>' : e ? '<span class="estado ok">Avisado ✓</span>' : m.cerrado ? '<span class="estado cerrado">Cerrado</span>' : hace(c) ? '<span class="estado falta">Falta avisar</span>' : '<span class="estado cerrado">No la hacés</span>';
+        var que = can ? 'No vas a ' + verbo(c) : e ? esc(nombrePlato(d, c, e)) + ' <span style="color:#5f6368">(' + (e === 'Común' ? 'común' : 'vegetariano') + ')</span>' : m.cerrado ? 'No avisaste' : 'Tocá para avisar, hasta el ' + esc(m.cierra);
+        h += '<div class="fila-com"' + (m.cerrado ? '' : ' role="button" style="cursor:pointer" onclick="cambiarDia(\'' + d.fecha + '\',\'' + c + '\')"') + '>' +
+          (e ? '<img src="' + foto(nombrePlato(d, c, e)) + '" alt="" loading="lazy" style="width:48px;height:48px;border-radius:10px;object-fit:cover">' : '') +
+          '<div class="que"><small>' + c + '</small>' + que + '</div>' + estado + '</div>';
+        if (!m.cerrado && !can && (e || hace(c))) h += '<button class="cancelar-dia" style="margin-top:0" onclick="event.stopPropagation();pedirCancelar(\'' + d.fecha + '\',\'' + c + '\')">No voy a ' + verbo(c) + ' este día</button>';
+      });
       h += '</div>';
     });
     return h;
   }
-  function pedirCancelar(f) {
-    var d = diaPorFecha(f); if (!d || d.cerrado) return;
-    guia('<h3>¿No almorzás el ' + esc(nombreDia(d)) + '?</h3><div style="color:#5f6368;font-size:16px;line-height:1.45;margin-bottom:16px">La cocina te descuenta de ese día. Si cambiás de idea, podés volver a elegir hasta el ' + esc(d.cierra) + '.</div>', false,
-      '<button class="boton" style="background:var(--rojo)" onclick="cerrarGuia();cancelarDia(\'' + f + '\')">Sí, no almuerzo ese día</button><button class="boton sec" style="width:100%" onclick="cerrarGuia()">Volver</button>');
+  function pedirCancelar(f, c) {
+    var d = diaPorFecha(f); if (!d || !abierta(d, c)) return;
+    guia('<h3>¿No vas a ' + verbo(c) + ' el ' + esc(nombreDia(d)) + '?</h3><div style="color:#5f6368;font-size:16px;line-height:1.45;margin-bottom:16px">La cocina te descuenta de ' + (c === 'Cena' ? 'la cena' : 'el almuerzo') + ' de ese día. Si cambiás de idea, podés volver a elegir hasta el ' + esc(d.comidas[c].cierra) + '.</div>', false,
+      '<button class="boton" style="background:var(--rojo)" onclick="cerrarGuia();cancelarComida(\'' + f + '\',\'' + c + '\')">Sí, no voy</button><button class="boton sec" style="width:100%" onclick="cerrarGuia()">Volver</button>');
   }
-  function cancelarDia(f) {
-    var d = diaPorFecha(f); if (!d || d.cerrado) return;
-    var antes = elecciones[f] ? { plato: elecciones[f].plato } : null;
-    elecciones[f] = { plato: 'Cancelado' };
-    guardando[f] = (guardando[f] || 0) + 1; guardarElecciones(); dibujar(true);
-    llamar('cancelarDia', [{ nombre: yo.nombre, celular: yo.celular, fecha: f }]).then(function () {
-      if (!--guardando[f]) delete guardando[f];
-      guardarElecciones(); dibujar(true);
-      avisar('Listo, avisaste que el ' + nombreDia(d) + ' no almorzás.');
-    }, function (err) {
-      if (!--guardando[f]) delete guardando[f];
-      if (antes) elecciones[f] = antes; else delete elecciones[f];
-      guardarElecciones(); dibujar(true);
-      avisar(err.message, true);
-    });
+  function cancelarComida(f, c) {
+    var d = diaPorFecha(f); if (!d || !abierta(d, c)) return;
+    guardarEleccion(d, c, 'Cancelado', llamar('cancelarDia', [{ nombre: yo.nombre, celular: yo.celular, fecha: f, comida: c }]), 'Listo, avisaste que el ' + nombreDia(d) + ' no vas a ' + verbo(c) + '.');
   }
-  function cambiarDia(f) { empezarEleccion(f); recienTerminado = false; vista = 'elegir'; dibujar(); }
+  function cambiarDia(f, c) { empezarEleccion(f, c); recienTerminado = false; vista = 'elegir'; dibujar(); }
   function elegirFalta() { empezarEleccion(); vista = 'elegir'; dibujar(); }
 
   // ---------- Opinión ----------

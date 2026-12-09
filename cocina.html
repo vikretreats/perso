@@ -82,7 +82,7 @@
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function avisar(t, err) { var a = document.getElementById('aviso'); a.textContent = t; a.className = 'aviso' + (err ? ' error' : ''); a.style.display = 'block'; clearTimeout(avisar.t); avisar.t = setTimeout(function () { a.style.display = 'none'; }, err ? 6000 : 2500); }
 
-  var clave = '', datos = null, fecha = null, vista = 'dia', filtro = 'sinleer', reloj = null;
+  var clave = '', datos = null, fecha = null, comida = 'Almuerzo', vista = 'dia', filtro = 'sinleer', reloj = null;
   try { clave = sessionStorage.getItem('perso-clave') || ''; } catch (e) {}
 
   function pantallaClave(msj) {
@@ -127,7 +127,8 @@
     document.getElementById('main').innerHTML = vista === 'dia' ? pantallaDia() : pantallaMensajes();
   }
 
-  function sumar(d, h) { var c = d.porHotel[h] || { comun: 0, veg: 0, celiacos: 0, cancelados: 0 }; return c; }
+  var COMIDAS = ['Almuerzo', 'Cena'];
+  function sumar(m, h) { return m.porHotel[h] || { comun: 0, veg: 0, celiacos: 0, cancelados: 0 }; }
   function pantallaDia() {
     if (!datos.dias.length) return '<div class="caja vacio">Todavía no hay menú cargado en la planilla (hoja Menú).</div>';
     var hoy = clave8(hoyTexto());
@@ -136,30 +137,34 @@
     }).join('') + '</div>';
     var d = datos.dias.filter(function (x) { return x.fecha === fecha; })[0];
     if (!d) return h;
+    var cs = COMIDAS.filter(function (c) { return d.comidas[c]; });
+    if (cs.indexOf(comida) < 0) comida = cs[0];
+    var m = d.comidas[comida], an0 = datos.anotados[comida] || {};
+    if (cs.length > 1) h += '<div class="filtros">' + cs.map(function (c) { return '<button class="btn' + (c === comida ? ' prin' : '') + '" style="font-size:16px;padding:10px 18px" onclick="comida=\'' + c + '\';dibujar()">' + c + '</button>'; }).join('') + '</div>';
     var t = { comun: 0, veg: 0, celiacos: 0, cancelados: 0, sinAvisar: 0 };
     var filas = datos.hoteles.map(function (ho) {
-      var c = sumar(d, ho), an = datos.anotados[ho] || 0, sa = Math.max(0, an - c.comun - c.veg - c.cancelados);
+      var c = sumar(m, ho), an = an0[ho] || 0, sa = Math.max(0, an - c.comun - c.veg - c.cancelados);
       t.comun += c.comun; t.veg += c.veg; t.celiacos += c.celiacos; t.cancelados += c.cancelados; t.sinAvisar += sa;
       return { hotel: ho, c: c, sa: sa, an: an };
     }).filter(function (f) { return f.an || f.c.comun || f.c.veg || f.c.cancelados || f.hotel !== 'Sin hotel'; });
     var tot = t.comun + t.veg;
-    h += '<div class="caja"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap"><div><h2>' + esc(d.dia) + ' ' + esc(d.fecha) + '</h2></div>' +
-      (d.cerrado ? '<span class="estado ce">Cerrado: cantidades finales</span>' : '<span class="estado ab">Abierto hasta el ' + esc(d.cierra) + ': puede cambiar</span>') + '</div>' +
-      '<div class="menu-dia"><b>Común:</b> ' + esc(d.comun) + '<br><b>Vegetariano:</b> ' + esc(d.vegetariano) + (d.sinTacc ? '<br><b>Sin TACC:</b> ' + esc(d.sinTacc) : '') + (d.postre ? '<br><b>Postre:</b> ' + esc(d.postre) : '') + '</div></div>';
+    h += '<div class="caja"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap"><div><h2>' + esc(comida) + ' · ' + esc(d.dia) + ' ' + esc(d.fecha) + '</h2></div>' +
+      (m.cerrado ? '<span class="estado ce">Cerrado: cantidades finales</span>' : '<span class="estado ab">Abierto hasta el ' + esc(m.cierra) + ': puede cambiar</span>') + '</div>' +
+      '<div class="menu-dia"><b>Común:</b> ' + esc(m.comun) + '<br><b>Vegetariano:</b> ' + esc(m.vegetariano) + (m.sinTacc ? '<br><b>Sin TACC:</b> ' + esc(m.sinTacc) : '') + (m.postre ? '<br><b>Postre:</b> ' + esc(m.postre) : '') + '</div></div>';
     h += '<div class="totales"><div class="tot grande"><div class="t">Total a cocinar</div><div class="n">' + tot + '</div><div class="p">platos que avisaron</div></div>' +
       '<div class="tot"><div class="t">Plato común</div><div class="n">' + t.comun + '</div></div>' +
       '<div class="tot"><div class="t">Vegetariano</div><div class="n">' + t.veg + '</div></div>' +
       '<div class="tot"><div class="t">Sin TACC</div><div class="n">' + t.celiacos + '</div><div class="p">ya incluidos en el total</div></div>' +
-      '<div class="tot"><div class="t">No almuerzan</div><div class="n">' + t.cancelados + '</div></div>' +
-      '<div class="tot"><div class="t">Sin avisar</div><div class="n">' + t.sinAvisar + '</div><div class="p">de ' + datos.totalAnotados + ' anotados en la app</div></div></div>';
-    h += '<div class="caja"><h3>Por hotel</h3><div class="tabla"><table><thead><tr><th>Hotel</th><th>Común</th><th>Veg.</th><th>Sin TACC</th><th>Total</th><th>No almuerzan</th><th>Sin avisar</th></tr></thead><tbody>' +
+      '<div class="tot"><div class="t">' + (comida === 'Cena' ? 'No cenan' : 'No almuerzan') + '</div><div class="n">' + t.cancelados + '</div></div>' +
+      '<div class="tot"><div class="t">Sin avisar</div><div class="n">' + t.sinAvisar + '</div><div class="p">de ' + (datos.totalAnotados[comida] || 0) + ' anotados para ' + (comida === 'Cena' ? 'la cena' : 'el almuerzo') + '</div></div></div>';
+    h += '<div class="caja"><h3>Por hotel</h3><div class="tabla"><table><thead><tr><th>Hotel</th><th>Común</th><th>Veg.</th><th>Sin TACC</th><th>Total</th><th>' + (comida === 'Cena' ? 'No cenan' : 'No almuerzan') + '</th><th>Sin avisar</th></tr></thead><tbody>' +
       filas.map(function (f) { return '<tr><td>' + esc(f.hotel) + '</td><td>' + f.c.comun + '</td><td>' + f.c.veg + '</td><td>' + f.c.celiacos + '</td><td><b>' + (f.c.comun + f.c.veg) + '</b></td><td>' + f.c.cancelados + '</td><td>' + f.sa + '</td></tr>'; }).join('') +
       '</tbody><tfoot><tr><td>Total</td><td>' + t.comun + '</td><td>' + t.veg + '</td><td>' + t.celiacos + '</td><td>' + tot + '</td><td>' + t.cancelados + '</td><td>' + t.sinAvisar + '</td></tr></tfoot></table></div></div>';
-    h += '<div class="caja"><h3>Con restricciones (' + d.especiales.length + ')</h3>' + (d.especiales.length ? d.especiales.map(function (e) {
+    h += '<div class="caja"><h3>Con restricciones (' + m.especiales.length + ')</h3>' + (m.especiales.length ? m.especiales.map(function (e) {
       return '<div class="esp"><b>' + esc(e.nombre) + '</b> <small>· ' + esc(e.hotel) + (e.sector ? ' · ' + esc(e.sector) : '') + ' · ' + esc(e.plato === 'Vegetariano' ? 'Vegetariano' : 'Común') + '</small><br>' +
         e.restricciones.split(',').map(function (r) { return '<span class="tag">' + esc(r.trim()) + '</span>'; }).join('') + (e.detalle ? '<br><small>' + esc(e.detalle) + '</small>' : '') + '</div>';
     }).join('') : '<div class="vacio" style="padding:10px 0">Nadie con restricciones este día.</div>') + '</div>';
-    h += '<div class="caja no-imp" style="font-size:14px;color:#5f6368;line-height:1.45">"Sin avisar" son los empleados anotados en PERSO que todavía no eligieron plato ni avisaron que no vienen. Conviene sumar un margen por ellos. Los números se actualizan solos cada 2 minutos.</div>';
+    h += '<div class="caja no-imp" style="font-size:14px;color:#5f6368;line-height:1.45">"Sin avisar" son los empleados que marcaron en PERSO que hacen esta comida y todavía no eligieron plato ni avisaron que no vienen. Conviene sumar un margen por ellos. Los números se actualizan solos cada 2 minutos.</div>';
     return h;
   }
 
