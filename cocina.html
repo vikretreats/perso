@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PERSO · Cocina · Vik JI</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32">
+<style>
+  :root { --tinta:#111; --gris:#5f6368; --linea:#e4e4e4; --fondo:#f4f4f2; --azul:#002fa7; --azulclaro:#eaeffb; --verde:#188038; --verdeclaro:#e6f4ea; --naranja:#b06000; --rojo:#c5221f; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system, "Segoe UI", Roboto, Arial, sans-serif; color:var(--tinta); background:var(--fondo); font-size:16px; }
+  header { background:#fff; border-bottom:1px solid var(--linea); padding:12px 16px; position:sticky; top:0; z-index:5; }
+  .cab { max-width:1000px; margin:0 auto; display:flex; align-items:center; gap:12px; }
+  .cab img { width:36px; height:36px; }
+  .vik { font-size:20px; font-weight:800; letter-spacing:.18em; line-height:1; }
+  .sub { font-size:12px; color:var(--gris); margin-top:4px; } .sub b { color:var(--azul); letter-spacing:.12em; }
+  .cab .der { margin-left:auto; display:flex; gap:8px; align-items:center; }
+  .tabs { max-width:1000px; margin:10px auto 0; display:flex; gap:6px; }
+  .tabs button { border:0; background:none; padding:8px 12px; border-radius:10px; font-size:15px; font-weight:600; color:var(--gris); position:relative; }
+  .tabs button.activa { background:var(--azulclaro); color:var(--azul); }
+  .globito { display:inline-block; min-width:20px; padding:1px 6px; border-radius:10px; background:var(--rojo); color:#fff; font-size:12px; margin-left:4px; }
+  main { max-width:1000px; margin:0 auto; padding:16px; }
+  .btn { border:2px solid #d5d5d5; background:#fff; border-radius:10px; padding:8px 12px; font-size:14px; font-weight:600; color:var(--tinta); cursor:pointer; }
+  .btn.prin { background:var(--azul); border-color:var(--azul); color:#fff; }
+  .caja { background:#fff; border:1px solid var(--linea); border-radius:14px; padding:16px; margin-bottom:14px; }
+  .clave { max-width:380px; margin:60px auto; text-align:center; }
+  .clave input { width:100%; font-size:22px; padding:12px; border:2px solid #c7cbd1; border-radius:12px; text-align:center; letter-spacing:.2em; margin:14px 0; }
+  .chips { display:flex; gap:8px; overflow-x:auto; margin-bottom:14px; padding-bottom:4px; }
+  .chips button { flex:0 0 auto; border:2px solid #d5d5d5; background:#fff; border-radius:22px; padding:8px 13px; font-size:15px; white-space:nowrap; cursor:pointer; }
+  .chips button.activa { background:var(--azul); border-color:var(--azul); color:#fff; font-weight:700; }
+  .chips button.pasado { color:#999; }
+  .estado { font-size:13px; font-weight:700; border-radius:12px; padding:4px 10px; }
+  .estado.ab { background:#fef3d6; color:#8a5a00; } .estado.ce { background:var(--verdeclaro); color:var(--verde); }
+  .totales { display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:10px; margin-bottom:14px; }
+  .tot { background:#fff; border:1px solid var(--linea); border-radius:14px; padding:14px; }
+  .tot .n { font-size:34px; font-weight:800; line-height:1.1; }
+  .tot .t { font-size:13px; color:var(--gris); font-weight:600; }
+  .tot .p { font-size:13px; color:var(--gris); margin-top:4px; line-height:1.3; }
+  .tot.grande { background:var(--azul); color:#fff; border-color:var(--azul); } .tot.grande .t, .tot.grande .p { color:#dbe3f7; }
+  table { width:100%; border-collapse:collapse; font-size:15px; }
+  th, td { padding:9px 8px; text-align:right; border-bottom:1px solid var(--linea); }
+  th:first-child, td:first-child { text-align:left; }
+  th { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--gris); }
+  tfoot td { font-weight:800; border-bottom:0; }
+  .tabla { overflow-x:auto; }
+  h2 { margin:0 0 4px; font-size:22px; } h3 { margin:0 0 10px; font-size:17px; }
+  .menu-dia { color:var(--gris); font-size:14px; line-height:1.5; margin-bottom:12px; }
+  .esp { padding:10px 0; border-bottom:1px solid var(--linea); font-size:15px; line-height:1.4; }
+  .esp:last-child { border-bottom:0; }
+  .esp small { color:var(--gris); }
+  .tag { display:inline-block; font-size:12px; font-weight:700; border-radius:10px; padding:2px 8px; background:#fce8e6; color:var(--rojo); margin:2px 4px 0 0; }
+  .msj { background:#fff; border:1px solid var(--linea); border-left:5px solid var(--azul); border-radius:12px; padding:12px 14px; margin-bottom:10px; }
+  .msj.leida { border-left-color:#d5d5d5; opacity:.75; }
+  .msj .meta { font-size:13px; color:var(--gris); margin-bottom:4px; }
+  .msj .txt { font-size:16px; line-height:1.4; white-space:pre-wrap; }
+  .msj .acc { display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
+  .msj a { font-size:14px; font-weight:600; color:var(--verde); text-decoration:none; padding:8px 0; }
+  .filtros { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; align-items:center; }
+  .aviso { position:fixed; left:12px; right:12px; bottom:16px; max-width:600px; margin:0 auto; background:#323232; color:#fff; padding:14px; border-radius:12px; display:none; z-index:30; }
+  .aviso.error { background:var(--rojo); }
+  .vacio { color:var(--gris); text-align:center; padding:30px 0; }
+  @media print { header .der, .tabs, .chips, .no-imp { display:none !important; } body { background:#fff; } .caja, .tot { break-inside:avoid; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="cab"><img src="icons/emblema.png" alt="Vik"><div><div class="vik">VIK JI</div><div class="sub"><b>PERSO</b> · Cocina</div></div>
+    <div class="der" id="der" style="display:none"><span id="act" style="font-size:12px;color:#5f6368"></span><button class="btn" onclick="cargar()">Actualizar</button><button class="btn" onclick="window.print()">Imprimir</button><button class="btn" onclick="salir()">Salir</button></div></div>
+  <div class="tabs" id="tabs" style="display:none"><button id="tabDia" class="activa" onclick="pestana('dia')">Cantidades</button><button id="tabMsj" onclick="pestana('msj')">Mensajes<span id="glob"></span></button></div>
+</header>
+<main id="main"></main>
+<div class="aviso" id="aviso"></div>
+<script>
+  var API = 'https://script.google.com/macros/s/AKfycbwtnzZ9JmxE75Stgs8V3JtgJ0YEccTggbBtGVun4e5jzXg-Stv6uNuLQwrcwFn9m6qksQ/exec';
+  function llamar(fn, args) {
+    return fetch(API, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args || [] }) })
+      .then(function (r) { if (!r.ok) throw new Error('red'); return r.json(); }, function () { throw new Error('red'); })
+      .then(function (j) { if (!j.ok) throw new Error(j.error || 'Hubo un problema.'); return j.data; })
+      .catch(function (e) { throw new Error(e && e.message && e.message !== 'red' ? e.message : 'No hay conexión. Revisá internet y probá de nuevo.'); });
+  }
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function avisar(t, err) { var a = document.getElementById('aviso'); a.textContent = t; a.className = 'aviso' + (err ? ' error' : ''); a.style.display = 'block'; clearTimeout(avisar.t); avisar.t = setTimeout(function () { a.style.display = 'none'; }, err ? 6000 : 2500); }
+
+  var clave = '', datos = null, fecha = null, vista = 'dia', filtro = 'sinleer', reloj = null;
+  try { clave = sessionStorage.getItem('perso-clave') || ''; } catch (e) {}
+
+  function pantallaClave(msj) {
+    document.getElementById('der').style.display = 'none'; document.getElementById('tabs').style.display = 'none';
+    document.getElementById('main').innerHTML = '<div class="caja clave"><h2>Pantalla de la cocina</h2><div style="color:#5f6368">Escribí la clave para ver las cantidades.</div>' +
+      '<input type="password" id="clave" autocomplete="current-password" inputmode="numeric" onkeydown="if(event.key===\'Enter\')entrar()">' +
+      (msj ? '<div style="color:#c5221f;margin-bottom:10px">' + esc(msj) + '</div>' : '') + '<button class="btn prin" style="width:100%;padding:12px;font-size:17px" onclick="entrar()">Entrar</button></div>';
+    var i = document.getElementById('clave'); if (i) i.focus();
+  }
+  function entrar() { clave = String(document.getElementById('clave').value || '').trim(); if (!clave) return; cargar(true); }
+  function salir() { clave = ''; datos = null; try { sessionStorage.removeItem('perso-clave'); } catch (e) {} clearInterval(reloj); pantallaClave(); }
+
+  function cargar(primera) {
+    if (primera) document.getElementById('main').innerHTML = '<div class="vacio">Cargando…</div>';
+    return llamar('cocinaDatos', [clave]).then(function (d) {
+      datos = d; try { sessionStorage.setItem('perso-clave', clave); } catch (e) {}
+      if (!fecha || !d.dias.some(function (x) { return x.fecha === fecha; })) fecha = diaPorDefecto();
+      document.getElementById('der').style.display = 'flex'; document.getElementById('tabs').style.display = 'flex';
+      document.getElementById('act').textContent = 'Actualizado ' + d.actualizado.slice(-5);
+      if (!reloj) reloj = setInterval(function () { if (clave && !document.hidden) cargar().catch(function () {}); }, 120000);
+      dibujar();
+    }, function (e) {
+      if (/clave|intentos|Ajustes/i.test(e.message)) { clave = ''; try { sessionStorage.removeItem('perso-clave'); } catch (x) {} clearInterval(reloj); reloj = null; pantallaClave(e.message); }
+      else { if (!datos) pantallaClave(e.message); else avisar(e.message, true); }
+    });
+  }
+
+  // Por defecto se muestra hoy, o el primer día que viene si hoy no hay menú.
+  function hoyTexto() { var d = new Date(); return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear(); }
+  function clave8(f) { var p = f.split('/'); return p[2] + p[1] + p[0]; }
+  function diaPorDefecto() {
+    var h = clave8(hoyTexto()), ds = datos.dias;
+    var x = ds.filter(function (d) { return clave8(d.fecha) >= h; })[0];
+    return (x || ds[ds.length - 1] || {}).fecha || null;
+  }
+
+  function pestana(v) { vista = v; document.getElementById('tabDia').className = v === 'dia' ? 'activa' : ''; document.getElementById('tabMsj').className = v === 'msj' ? 'activa' : ''; dibujar(); }
+
+  function dibujar() {
+    var sl = datos.mensajes.sinLeer;
+    document.getElementById('glob').innerHTML = sl ? '<span class="globito">' + sl + '</span>' : '';
+    document.getElementById('main').innerHTML = vista === 'dia' ? pantallaDia() : pantallaMensajes();
+  }
+
+  function sumar(d, h) { var c = d.porHotel[h] || { comun: 0, veg: 0, celiacos: 0, cancelados: 0 }; return c; }
+  function pantallaDia() {
+    if (!datos.dias.length) return '<div class="caja vacio">Todavía no hay menú cargado en la planilla (hoja Menú).</div>';
+    var hoy = clave8(hoyTexto());
+    var h = '<div class="chips">' + datos.dias.map(function (d) {
+      return '<button class="' + (d.fecha === fecha ? 'activa' : clave8(d.fecha) < hoy ? 'pasado' : '') + '" onclick="fecha=\'' + d.fecha + '\';dibujar()">' + esc(d.dia.slice(0, 3)) + ' ' + esc(d.fecha.slice(0, 5)) + '</button>';
+    }).join('') + '</div>';
+    var d = datos.dias.filter(function (x) { return x.fecha === fecha; })[0];
+    if (!d) return h;
+    var t = { comun: 0, veg: 0, celiacos: 0, cancelados: 0, sinAvisar: 0 };
+    var filas = datos.hoteles.map(function (ho) {
+      var c = sumar(d, ho), an = datos.anotados[ho] || 0, sa = Math.max(0, an - c.comun - c.veg - c.cancelados);
+      t.comun += c.comun; t.veg += c.veg; t.celiacos += c.celiacos; t.cancelados += c.cancelados; t.sinAvisar += sa;
+      return { hotel: ho, c: c, sa: sa, an: an };
+    }).filter(function (f) { return f.an || f.c.comun || f.c.veg || f.c.cancelados || f.hotel !== 'Sin hotel'; });
+    var tot = t.comun + t.veg;
+    h += '<div class="caja"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap"><div><h2>' + esc(d.dia) + ' ' + esc(d.fecha) + '</h2></div>' +
+      (d.cerrado ? '<span class="estado ce">Cerrado: cantidades finales</span>' : '<span class="estado ab">Abierto hasta el ' + esc(d.cierra) + ': puede cambiar</span>') + '</div>' +
+      '<div class="menu-dia"><b>Común:</b> ' + esc(d.comun) + '<br><b>Vegetariano:</b> ' + esc(d.vegetariano) + (d.sinTacc ? '<br><b>Sin TACC:</b> ' + esc(d.sinTacc) : '') + (d.postre ? '<br><b>Postre:</b> ' + esc(d.postre) : '') + '</div></div>';
+    h += '<div class="totales"><div class="tot grande"><div class="t">Total a cocinar</div><div class="n">' + tot + '</div><div class="p">platos que avisaron</div></div>' +
+      '<div class="tot"><div class="t">Plato común</div><div class="n">' + t.comun + '</div></div>' +
+      '<div class="tot"><div class="t">Vegetariano</div><div class="n">' + t.veg + '</div></div>' +
+      '<div class="tot"><div class="t">Sin TACC</div><div class="n">' + t.celiacos + '</div><div class="p">ya incluidos en el total</div></div>' +
+      '<div class="tot"><div class="t">No almuerzan</div><div class="n">' + t.cancelados + '</div></div>' +
+      '<div class="tot"><div class="t">Sin avisar</div><div class="n">' + t.sinAvisar + '</div><div class="p">de ' + datos.totalAnotados + ' anotados en la app</div></div></div>';
+    h += '<div class="caja"><h3>Por hotel</h3><div class="tabla"><table><thead><tr><th>Hotel</th><th>Común</th><th>Veg.</th><th>Sin TACC</th><th>Total</th><th>No almuerzan</th><th>Sin avisar</th></tr></thead><tbody>' +
+      filas.map(function (f) { return '<tr><td>' + esc(f.hotel) + '</td><td>' + f.c.comun + '</td><td>' + f.c.veg + '</td><td>' + f.c.celiacos + '</td><td><b>' + (f.c.comun + f.c.veg) + '</b></td><td>' + f.c.cancelados + '</td><td>' + f.sa + '</td></tr>'; }).join('') +
+      '</tbody><tfoot><tr><td>Total</td><td>' + t.comun + '</td><td>' + t.veg + '</td><td>' + t.celiacos + '</td><td>' + tot + '</td><td>' + t.cancelados + '</td><td>' + t.sinAvisar + '</td></tr></tfoot></table></div></div>';
+    h += '<div class="caja"><h3>Con restricciones (' + d.especiales.length + ')</h3>' + (d.especiales.length ? d.especiales.map(function (e) {
+      return '<div class="esp"><b>' + esc(e.nombre) + '</b> <small>· ' + esc(e.hotel) + (e.sector ? ' · ' + esc(e.sector) : '') + ' · ' + esc(e.plato === 'Vegetariano' ? 'Vegetariano' : 'Común') + '</small><br>' +
+        e.restricciones.split(',').map(function (r) { return '<span class="tag">' + esc(r.trim()) + '</span>'; }).join('') + (e.detalle ? '<br><small>' + esc(e.detalle) + '</small>' : '') + '</div>';
+    }).join('') : '<div class="vacio" style="padding:10px 0">Nadie con restricciones este día.</div>') + '</div>';
+    h += '<div class="caja no-imp" style="font-size:14px;color:#5f6368;line-height:1.45">"Sin avisar" son los empleados anotados en PERSO que todavía no eligieron plato ni avisaron que no vienen. Conviene sumar un margen por ellos. Los números se actualizan solos cada 2 minutos.</div>';
+    return h;
+  }
+
+  function pantallaMensajes() {
+    var l = datos.mensajes.lista.filter(function (m) { return filtro === 'todos' || !m.leida; });
+    var h = '<div class="filtros"><button class="btn' + (filtro === 'sinleer' ? ' prin' : '') + '" onclick="filtro=\'sinleer\';dibujar()">Sin leer (' + datos.mensajes.sinLeer + ')</button><button class="btn' + (filtro === 'todos' ? ' prin' : '') + '" onclick="filtro=\'todos\';dibujar()">Todos</button>' +
+      (datos.mensajes.sinLeer ? '<button class="btn" style="margin-left:auto" onclick="todosLeidos()">Marcar todos como leídos</button>' : '') + '</div>';
+    if (!l.length) return h + '<div class="caja vacio">' + (filtro === 'sinleer' ? 'No hay mensajes sin leer.' : 'Todavía no llegó ningún mensaje.') + '</div>';
+    l.forEach(function (m) {
+      h += '<div class="msj' + (m.leida ? ' leida' : '') + '"><div class="meta"><b>' + esc(m.tema) + '</b> · ' + esc(m.nombre) + (m.hotel ? ' · ' + esc(m.hotel) : '') + ' · ' + esc(m.fecha) + '</div><div class="txt">' + esc(m.texto) + '</div>' +
+        '<div class="acc"><button class="btn" onclick="marcar(' + m.fila + ',' + (m.leida ? 'false' : 'true') + ')">' + (m.leida ? 'Marcar sin leer' : 'Marcar leído') + '</button>' +
+        (m.wa ? '<a href="https://wa.me/' + esc(m.wa) + '" target="_blank" rel="noopener">Responder por WhatsApp</a>' : '') + '</div></div>';
+    });
+    return h;
+  }
+  function marcar(fila, leida) { llamar('marcarMensaje', [clave, fila, leida]).then(function (m) { datos.mensajes = m; dibujar(); }, function (e) { avisar(e.message, true); }); }
+  function todosLeidos() { llamar('marcarTodosLeidos', [clave]).then(function (m) { datos.mensajes = m; dibujar(); avisar('Listo, todos leídos.'); }, function (e) { avisar(e.message, true); }); }
+
+  if (clave) cargar(true); else pantallaClave();
+</script>
+</body>
+</html>

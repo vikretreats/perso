@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>PERSO · Vik JI</title>
+<meta name="description" content="Comedor del personal de Vik JI: avisá qué vas a almorzar cada día.">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="PERSO">
+<style>
+  :root { --tinta:#111; --gris:#5f6368; --linea:#e4e4e4; --fondo:#f4f4f2; --azul:#002fa7; --azulclaro:#eaeffb; --verde:#188038; --verdeclaro:#e6f4ea; --naranja:#b06000; --rojo:#c5221f; --arena:#efeae1; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font-family:-apple-system, "Segoe UI", Roboto, Arial, sans-serif; color:var(--tinta); background:var(--fondo); font-size:17px; padding-bottom:calc(150px + env(safe-area-inset-bottom)); }
+  header { background:#fff; border-bottom:1px solid var(--linea); padding:calc(10px + env(safe-area-inset-top)) 16px 10px; position:sticky; top:0; z-index:5; }
+  .marca-app { display:flex; align-items:center; gap:12px; max-width:620px; margin:0 auto; }
+  .marca-app img { width:38px; height:38px; }
+  .marca-app .vik { font-size:21px; font-weight:800; letter-spacing:.18em; line-height:1; }
+  .marca-app .app { font-size:12px; color:var(--gris); letter-spacing:.04em; margin-top:4px; }
+  .marca-app .app b { color:var(--azul); letter-spacing:.12em; }
+  .pasos-zona { max-width:620px; margin:0 auto; }
+  .pasos { display:flex; gap:6px; margin-top:10px; }
+  .pasos span { flex:1; height:6px; border-radius:3px; background:#e3e5e8; }
+  .pasos span.hecho { background:var(--azul); }
+  .pasos-txt { font-size:13px; color:var(--gris); margin-top:6px; }
+  main { padding:14px; max-width:620px; margin:0 auto; }
+  .explica { background:var(--azulclaro); color:#0b2a78; border-radius:12px; padding:12px 14px; font-size:15px; line-height:1.45; margin-bottom:14px; }
+  .caja { background:#fff; border:1px solid var(--linea); border-radius:14px; padding:16px; margin-bottom:14px; }
+  label.campo { display:block; font-weight:600; margin:4px 0 6px; }
+  label.campo small { display:block; font-weight:400; color:var(--gris); font-size:14px; margin-top:2px; }
+  input[type=text], input[type=tel], textarea, select.campo-sel { width:100%; font-size:19px; padding:13px; border:2px solid #c7cbd1; border-radius:12px; margin-bottom:14px; font-family:inherit; background:#fff; color:var(--tinta); }
+  input:focus, textarea:focus, select:focus { outline:none; border-color:var(--azul); }
+  .boton { display:block; width:100%; border:0; border-radius:14px; padding:15px; font-size:18px; font-weight:700; background:var(--azul); color:#fff; }
+  .boton.sec { background:#fff; color:var(--tinta); border:2px solid #d5d5d5; font-weight:600; }
+  .boton:disabled { opacity:.45; }
+  .titulo-grupo { font-size:13px; font-weight:700; color:var(--gris); text-transform:uppercase; letter-spacing:.05em; margin:10px 0 6px; }
+  .alerta { background:#fef7e0; color:#7a4100; border-radius:12px; padding:12px 14px; font-size:15px; line-height:1.4; margin-bottom:14px; }
+  .cargando { text-align:center; color:var(--gris); padding:60px 0; }
+
+  .fijo { position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:1px solid var(--linea); z-index:6; padding-bottom:env(safe-area-inset-bottom); }
+  .fijo .acciones { max-width:620px; margin:0 auto; display:flex; gap:10px; padding:10px 14px; }
+  .fijo .acciones .boton { flex:1; }
+  .fijo .acciones .boton.sec { flex:0 0 auto; width:auto; padding:15px 16px; }
+  .pestanas { display:flex; max-width:620px; margin:0 auto; border-top:1px solid var(--linea); }
+  .pestanas button { flex:1; border:0; background:none; padding:7px 2px 8px; font-size:12px; color:var(--gris); display:flex; flex-direction:column; align-items:center; gap:2px; }
+  .pestanas svg { width:25px; height:25px; }
+  .pestanas button.activa { color:var(--azul); font-weight:700; }
+
+  .portada { position:relative; border-radius:18px; overflow:hidden; margin-bottom:14px; background:#111; }
+  .portada .fotos { display:grid; grid-template-columns:1fr 1fr; gap:3px; height:190px; }
+  .portada .fotos img { width:100%; height:100%; object-fit:cover; display:block; }
+  .portada .texto { position:absolute; left:0; right:0; bottom:0; padding:40px 16px 14px; background:linear-gradient(transparent, rgba(0,0,0,.82)); color:#fff; }
+  .portada .hola { font-size:25px; font-weight:800; }
+  .portada .prox { font-size:14px; opacity:.92; margin-top:2px; }
+  .grande { display:flex; align-items:center; gap:14px; width:100%; text-align:left; background:#fff; border:1px solid var(--linea); border-radius:16px; padding:16px; margin-bottom:12px; font-size:18px; font-weight:700; color:var(--tinta); }
+  .grande .ic { flex:0 0 50px; height:50px; border-radius:14px; display:flex; align-items:center; justify-content:center; background:var(--azulclaro); color:var(--azul); }
+  .grande .ic svg { width:28px; height:28px; }
+  .grande.prin { background:var(--azul); color:#fff; border-color:var(--azul); }
+  .grande.prin .ic { background:rgba(255,255,255,.18); color:#fff; }
+  .grande.prin small { color:#dbe3f7; }
+  .grande small { display:block; font-weight:400; font-size:14px; color:var(--gris); margin-top:2px; line-height:1.3; }
+  .grande .flecha-d { margin-left:auto; font-size:22px; opacity:.6; }
+  .progreso { background:#fff; border:1px solid var(--linea); border-radius:14px; padding:12px 14px; margin-bottom:14px; }
+  .progreso .barra { height:10px; background:#e8e8e8; border-radius:5px; margin-top:8px; overflow:hidden; }
+  .progreso .barra div { height:10px; background:var(--azul); border-radius:5px; transition:width .3s; }
+
+  .chips { display:flex; gap:8px; overflow-x:auto; margin:0 -14px 12px; padding:0 14px 4px; scrollbar-width:none; }
+  .chips::-webkit-scrollbar { display:none; }
+  .chips button { flex:0 0 auto; border:2px solid #d5d5d5; background:#fff; border-radius:22px; padding:8px 13px; font-size:15px; color:var(--tinta); white-space:nowrap; }
+  .chips button.ok { border-color:#a8dab5; background:var(--verdeclaro); color:var(--verde); }
+  .chips button.cancel { background:#eceff1; border-color:#d5d8dc; color:#80868b; text-decoration:line-through; }
+  .chips button.activa { background:var(--azul); border-color:var(--azul); color:#fff; font-weight:700; }
+  .cab-dia { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:4px; }
+  .cab-dia h2 { margin:0; font-size:22px; }
+  .cab-dia .n { font-size:14px; color:var(--gris); white-space:nowrap; margin-top:5px; }
+  .hasta { font-size:13px; color:var(--gris); margin-bottom:12px; }
+  .tarjeta { position:relative; background:#fff; border:3px solid transparent; border-radius:18px; overflow:hidden; margin-bottom:14px; box-shadow:0 1px 3px rgba(0,0,0,.08); cursor:pointer; }
+  .tarjeta img.foto { width:100%; aspect-ratio:16/9; object-fit:cover; display:block; background:#eee; }
+  .tarjeta .cuerpo { padding:12px 14px 14px; }
+  .tarjeta .tipo { font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.05em; margin-bottom:3px; }
+  .tipo.c { color:var(--naranja); } .tipo.v { color:var(--verde); }
+  .tarjeta .nom { font-size:19px; font-weight:700; line-height:1.25; }
+  .tarjeta .ing { font-size:14px; color:var(--gris); margin-top:4px; line-height:1.35; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .tarjeta .nota { font-size:13px; color:#0d652d; background:var(--verdeclaro); border-radius:8px; padding:6px 8px; margin-top:8px; }
+  .tarjeta.elegida { border-color:var(--azul); }
+  .tarjeta .marca-ok { position:absolute; top:10px; right:10px; width:40px; height:40px; border-radius:20px; background:rgba(255,255,255,.92); border:2px solid #fff; display:flex; align-items:center; justify-content:center; font-size:20px; font-weight:800; color:transparent; box-shadow:0 1px 4px rgba(0,0,0,.25); }
+  .tarjeta.elegida .marca-ok { background:var(--azul); color:#fff; }
+  .info { position:absolute; top:10px; left:10px; border:0; background:rgba(255,255,255,.95); color:var(--tinta); font-weight:700; font-size:14px; border-radius:16px; padding:7px 12px; box-shadow:0 1px 4px rgba(0,0,0,.25); }
+  .postre-dia { display:flex; align-items:center; gap:12px; background:var(--arena); border-radius:14px; padding:10px; margin-bottom:14px; font-size:15px; }
+  .postre-dia img { width:56px; height:56px; border-radius:10px; object-fit:cover; flex:0 0 56px; }
+  .postre-dia small { display:block; color:var(--gris); font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; }
+  .guardando-txt { font-size:13px; font-weight:700; border-radius:12px; padding:5px 10px; background:var(--azulclaro); color:var(--azul); white-space:nowrap; }
+
+  .listo { text-align:center; background:var(--verdeclaro); color:#0d652d; border-radius:18px; padding:20px 16px; margin-bottom:14px; }
+  .listo .check { width:60px; height:60px; border-radius:30px; background:var(--verde); color:#fff; font-size:32px; font-weight:800; display:flex; align-items:center; justify-content:center; margin:0 auto 8px; }
+  .listo b { font-size:22px; display:block; }
+  .falta { background:#fef3d6; color:#7a4100; border-radius:16px; padding:14px; margin-bottom:14px; font-size:16px; }
+  .dia-res { background:#fff; border:1px solid var(--linea); border-radius:16px; padding:12px; margin-bottom:12px; width:100%; text-align:left; font-size:16px; color:var(--tinta); display:block; }
+  .dia-res[role=button] { cursor:pointer; }
+  .dia-res .cab { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:8px; }
+  .dia-res .cab b { font-size:17px; }
+  .dia-res .item { display:flex; gap:10px; align-items:center; font-size:15px; line-height:1.25; }
+  .dia-res .item img { width:56px; height:56px; border-radius:10px; object-fit:cover; flex:0 0 56px; }
+  .dia-res .item small { display:block; color:var(--gris); font-size:12px; }
+  .dia-res .vacio { color:var(--gris); font-size:15px; }
+  .estado { font-size:13px; font-weight:700; border-radius:12px; padding:5px 10px; white-space:nowrap; }
+  .estado.ok { background:var(--verdeclaro); color:var(--verde); }
+  .estado.falta { background:#fef3d6; color:#8a5a00; margin:0; }
+  .estado.cerrado { background:#eceff1; color:#5f6368; }
+  .estado.cancelado { background:#fce8e6; color:var(--rojo); }
+  .cancelar-dia { display:block; width:100%; margin-top:10px; border:0; border-top:1px solid var(--linea); background:none; padding:10px 0 2px; color:var(--rojo); font-size:15px; font-weight:600; }
+
+  .temas { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+  .temas button { border:2px solid #d5d5d5; background:#fff; border-radius:22px; padding:10px 14px; font-size:16px; color:var(--tinta); }
+  .temas button.activa { background:var(--azul); border-color:var(--azul); color:#fff; font-weight:700; }
+  .marca { display:flex; align-items:center; gap:12px; width:100%; text-align:left; background:#fff; border:2px solid var(--linea); border-radius:14px; padding:14px; margin-bottom:10px; font-size:17px; color:var(--tinta); }
+  .marca .tilde { flex:0 0 28px; height:28px; border-radius:8px; border:2px solid #9aa0a6; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:700; }
+  .marca.si { border-color:var(--azul); background:var(--azulclaro); }
+  .marca.si .tilde { background:var(--azul); border-color:var(--azul); }
+  .marca small { display:block; color:var(--gris); font-size:14px; margin-top:2px; }
+  .hoteles { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:14px; }
+  .hoteles button { border:2px solid #d5d5d5; background:#fff; border-radius:14px; padding:14px 8px; font-size:16px; font-weight:600; color:var(--tinta); }
+  .hoteles button.activa { background:var(--azul); border-color:var(--azul); color:#fff; }
+
+  .aviso { position:fixed; left:12px; right:12px; bottom:calc(150px + env(safe-area-inset-bottom)); background:#323232; color:#fff; padding:14px; border-radius:12px; font-size:16px; display:none; z-index:30; }
+  .aviso.error { background:var(--rojo); }
+  .instalar { display:none; background:#111; color:#fff; border-radius:14px; padding:14px; margin-bottom:14px; align-items:center; gap:12px; flex-wrap:wrap; }
+  .instalar img { width:44px; height:44px; border-radius:10px; flex:0 0 44px; background:#fff; }
+  .instalar .txt { flex:1; font-size:15px; line-height:1.35; }
+  .instalar .cerrar { order:3; align-self:flex-start; background:none; border:0; color:#ccc; padding:6px; font-size:20px; }
+  #instalarBtn { order:4; flex:1 1 100%; border:0; background:#fff; color:#111; font-weight:700; font-size:18px; border-radius:12px; padding:14px; }
+  .guia { position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:40; display:none; align-items:flex-end; justify-content:center; }
+  .guia.visible { display:flex; }
+  .guia .hoja { background:#fff; width:100%; max-width:620px; border-radius:18px 18px 0 0; padding:20px 18px calc(24px + env(safe-area-inset-bottom)); max-height:92vh; overflow-y:auto; }
+  .guia h3 { margin:0 0 6px; font-size:21px; }
+  .guia ol { padding-left:22px; margin:10px 0 16px; font-size:17px; line-height:1.5; }
+  .guia .ico { display:inline-flex; vertical-align:middle; width:26px; height:26px; border:1px solid #c7cbd1; border-radius:6px; align-items:center; justify-content:center; margin:0 2px; }
+  .guia .flecha { text-align:center; font-size:34px; color:var(--azul); position:fixed; bottom:calc(8px + env(safe-area-inset-bottom)); left:0; right:0; display:none; animation:baja 1s ease-in-out infinite; }
+  .guia .boton + .boton { margin-top:10px; }
+  .guia .foto-info { width:calc(100% + 36px); margin:-20px -18px 14px; aspect-ratio:16/9; object-fit:cover; display:block; border-radius:18px 18px 0 0; }
+  .gracias { text-align:center; }
+  .gracias .check { width:64px; height:64px; border-radius:32px; background:var(--verde); color:#fff; font-size:34px; font-weight:800; display:flex; align-items:center; justify-content:center; margin:4px auto 10px; }
+  @keyframes baja { 0%,100% { transform:translateY(0); } 50% { transform:translateY(8px); } }
+</style>
+</head>
+<body>
+<header>
+  <div class="marca-app"><img src="icons/emblema.png" alt="Vik"><div><div class="vik">VIK JI</div><div class="app"><b>PERSO</b> · Comedor del personal</div></div></div>
+  <div class="pasos-zona" id="pasosZona" style="display:none"><div class="pasos" id="pasos"><span></span><span></span></div><div class="pasos-txt" id="pasosTxt"></div></div>
+</header>
+<main>
+  <div class="instalar" id="instalar"><img src="icons/icon-192.png" alt=""><div class="txt"><b>Instalá PERSO</b><br>Queda en tu pantalla de inicio.</div><button class="cerrar" aria-label="Cerrar" onclick="ocultarInstalar()">×</button><button id="instalarBtn">Instalar app</button></div>
+  <div id="contenido"><div class="cargando">Cargando el menú…</div></div>
+</main>
+<div class="fijo" id="fijo" style="display:none"><div class="acciones" id="acciones"></div><nav class="pestanas" id="pestanas"></nav></div>
+<div class="aviso" id="aviso"></div>
+<div class="guia" id="guia" onclick="if(event.target===this)cerrarGuia()"><div class="hoja" id="guiaHoja"></div><div class="flecha" id="guiaFlecha">⬇</div></div>
+
+<script>
+  // Conexión con la planilla a través de la app de Apps Script "PERSO - Servidor".
+  var API = 'https://script.google.com/macros/s/AKfycbwtnzZ9JmxE75Stgs8V3JtgJ0YEccTggbBtGVun4e5jzXg-Stv6uNuLQwrcwFn9m6qksQ/exec';
+  function llamar(fn, args) {
+    return fetch(API, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args || [] }) })
+      .then(function (r) { if (!r.ok) throw new Error('red'); return r.json(); }, function () { throw new Error('red'); })
+      .then(function (j) { if (!j.ok) throw new Error(j.error || 'Hubo un problema. Probá de nuevo.'); return j.data; })
+      .catch(function (e) { throw new Error(e && e.message && e.message !== 'red' ? e.message : 'No hay conexión. Revisá internet y probá de nuevo.'); });
+  }
+
+  var RESTRICCIONES = ['Celíaco (sin TACC)', 'Vegano', 'Sin lactosa', 'Diabetes (sin azúcar)', 'Bajo en sal', 'Alergia', 'Otra'];
+  var PIDEN_DETALLE = ['Alergia', 'Otra'];
+  var AYUDA_RESTR = {
+    'Celíaco (sin TACC)': 'Tu plato se prepara aparte, sin TACC.',
+    'Vegano': 'Elegí el vegetariano: la cocina lo adapta sin huevo ni lácteos.',
+    'Sin lactosa': 'Se prepara sin leche, manteca ni queso.',
+    'Diabetes (sin azúcar)': 'El postre y las salsas van sin azúcar agregada.',
+    'Bajo en sal': 'Tu plato va con poca sal.',
+    'Alergia': 'Contanos a qué sos alérgico.',
+    'Otra': 'Contanos cuál es.'
+  };
+  var TEMAS = ['La comida', 'Las porciones', 'El horario', 'La app', 'Otra cosa'];
+  var HOTELES_BASE = ['Bahía Vik', 'Playa Vik', 'Estancia Vik', 'Wanderlust'];
+  var SECTORES_BASE = ['Cocina', 'Housekeeping', 'Mantenimiento', 'Recepción', 'Salón y bar', 'Spa', 'Administración', 'Seguridad', 'Jardinería'];
+
+  var menu = null, vista = 'cargando', ocupado = false;
+  var yo = { nombre: '', celular: '', hotel: '', sector: '', restricciones: [], detalle: '', acepta: false, registrado: false };
+  var elecciones = {}, guardando = {};
+  var borrador = null;
+  var pasoFecha = null;
+  var opinion = { tema: '', texto: '' };
+  var recienTerminado = false;
+
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function leer(k) { try { var t = localStorage.getItem(k); return t ? JSON.parse(t) : null; } catch (e) { return null; } }
+  function guardarLs(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function guardarYo() { guardarLs('perso-yo', yo); }
+  function guardarElecciones() { guardarLs('perso-elecciones', elecciones); }
+  function primerNombre() { return String(yo.nombre).trim().split(' ')[0]; }
+  function celiaco() { return yo.restricciones.indexOf('Celíaco (sin TACC)') > -1; }
+  function hoteles() { return menu && menu.hoteles && menu.hoteles.length ? menu.hoteles : HOTELES_BASE; }
+  function sectores() { return menu && menu.sectores && menu.sectores.length ? menu.sectores : SECTORES_BASE; }
+
+  function avisar(texto, error) {
+    var a = document.getElementById('aviso');
+    a.textContent = texto; a.className = 'aviso' + (error ? ' error' : ''); a.style.display = 'block';
+    clearTimeout(avisar.t); avisar.t = setTimeout(function () { a.style.display = 'none'; }, error ? 6000 : 2500);
+  }
+
+  // Fotos ilustrativas: se eligen por las palabras del nombre del plato o del postre.
+  function sinTildes(t) { return String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+  var FOTOS_POSTRE = [['ensalada de fruta', 'ensalada_frutas'], ['arroz con leche', 'arroz_leche'], ['flan', 'flan'], ['gelatina', 'gelatina'], ['budin', 'budin'], ['mousse', 'mousse'], ['yogur', 'yogur'], ['manzana', 'manzana'], ['chaja', 'chaja'], ['panqueque', 'panqueque'], ['tiramisu', 'tiramisu'], ['fruta', 'fruta']];
+  var FOTOS_PLATO = [['raviol', null], ['empanada', 'empanadas'], ['lasa', 'lasagna'], ['tallarin', 'tallarines'], ['fideo', 'tallarines'], ['spaghetti', 'tallarines'], ['espagueti', 'tallarines'], ['tirabuzon', 'tallarines'], ['penne', 'tallarines'], ['albondiga', 'albondigas'], ['pastel de lenteja', 'pastel_lentejas'], ['berenjena', 'milanesa_berenjena'], ['lenteja', 'lentejas'], ['curry', 'curry'], ['garbanzo', 'garbanzos'], ['milanesa', 'milanesa'], ['pastel', 'pastel'], ['merluza', 'merluza'], ['pescado', 'merluza'], ['filet', 'merluza'], ['tortilla', 'tortilla'], ['tarta', 'tarta'], ['pollo', 'pollo'], ['carne', 'carne']];
+  // Fotos reales de Wikimedia Commons, con licencia libre. Cada una muestra su autor y su licencia.
+  var CREDITOS = {"albondigas": ["Albóndigas", "Juan Emilio Prades Bel", "CC BY 4.0", "https://creativecommons.org/licenses/by/4.0", "https://commons.wikimedia.org/wiki/File:Meatballs_with_tomato_sauce_(Spain).jpg"], "carne": ["Carne al horno", "Daderot", "CC0", "https://creativecommons.org/publicdomain/zero/1.0/", "https://commons.wikimedia.org/wiki/File:Roast_beef_with_gravy,_mashed_potato,_and_vegetables_-_Massachusetts.jpg"], "curry": ["Pollo al curry", "E4024", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0", "https://commons.wikimedia.org/wiki/File:Chicken_curry_and_rice.jpg"], "garbanzos": ["Garbanzos con arroz", "Maina Bosco", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0", "https://commons.wikimedia.org/wiki/File:Chana_masala_Karnataka_DSC0007.jpg"], "lentejas": ["Lentejas", "Andy Li", "CC0", "https://creativecommons.org/publicdomain/zero/1.0/", "https://commons.wikimedia.org/wiki/File:Homemade_Lentil_Soup_-_Lavash_2025-02-10.jpg"], "merluza": ["Merluza", "Aerous", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0", "https://commons.wikimedia.org/wiki/File:Fish_fillet_with_rice.jpg"], "milanesa": ["Milanesa", "Horacio Cambeiro", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0", "https://commons.wikimedia.org/wiki/File:Milanesa_napolitana_argentina_con_arroz.jpg"], "milanesa_berenjena": ["Milanesa de berenjena", "Blue Lotus (Flickr)", "CC BY 2.0", "https://creativecommons.org/licenses/by/2.0", "https://commons.wikimedia.org/wiki/File:Melanzane_alla_Parmigiana.jpg"], "pastel": ["Pastel de carne", "Horacio Cambeiro", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0", "https://commons.wikimedia.org/wiki/File:Pastel_de_papa_(porci%C3%B3n_en_plato).jpg"], "pastel_lentejas": ["Pastel de lentejas", "Joey Doll", "CC BY 2.0", "https://creativecommons.org/licenses/by/2.0", "https://commons.wikimedia.org/wiki/File:Shepherd%27s_pie_(43179371551).jpg"], "pollo": ["Pollo al horno", "Andy Li", "CC0", "https://creativecommons.org/publicdomain/zero/1.0/", "https://commons.wikimedia.org/wiki/File:Halal_Roast_Chicken_Leg_%2B_Roasted_Sweet_Potato_-_Foodilic_2024-03-25.jpg"], "ravioles_pomodoro": ["Ravioles pomodoro", "3steph14", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0", "https://commons.wikimedia.org/wiki/File:Ravioli_3.jpg"], "ravioles_tuco": ["Ravioles con tuco", "Horacio Cambeiro", "CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0", "https://commons.wikimedia.org/wiki/File:Ravioles_argentinos_de_jam%C3%B3n_y_queso.jpg"], "tarta": ["Tarta de zapallitos", "Horacio Cambeiro", "CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0", "https://commons.wikimedia.org/wiki/File:Tarta_de_zapallitos_redondos_y_cebolla_servida_en_un_buffet.jpg"], "tortilla": ["Tortilla", "Tamorlan", "CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0", "https://commons.wikimedia.org/wiki/File:Tortilla_de_Patatas_(Corte_transversal).jpg"], "arroz_leche": ["Arroz con leche", "Juan Emilio Prades Bel", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0", "https://commons.wikimedia.org/wiki/File:Arroz_con_leche_espolvoreado_con_canela_molida.jpg"], "budin": ["Budín de pan", "Roly Williams", "CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0", "https://commons.wikimedia.org/wiki/File:Rew13c05-745a_Bread_Pudding.JPG"], "chaja": ["Chajá", "Muago", "CC0", "https://creativecommons.org/publicdomain/zero/1.0/", "https://commons.wikimedia.org/wiki/File:Torta_chaj%C3%A1.jpg"], "ensalada_frutas": ["Ensalada de frutas", "Manjeshwari poet mysore", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0", "https://commons.wikimedia.org/wiki/File:Fruit_Salad_Or_Fruit_Bowl.jpg"], "flan": ["Flan", "Beatrice Murch", "CC BY 2.0", "https://creativecommons.org/licenses/by/2.0", "https://commons.wikimedia.org/wiki/File:Flan_con_dulce_de_leche_2.jpg"], "fruta": ["Fruta de estación", "Marc-Lautenbacher", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0", "https://commons.wikimedia.org/wiki/File:Fruit_plate_with_fresh_fruits.jpg"], "gelatina": ["Gelatina", "Chloe Lim", "CC BY 2.0", "https://creativecommons.org/licenses/by/2.0", "https://commons.wikimedia.org/wiki/File:Strawberry_Jelly_(6119407106).jpg"], "manzana": ["Manzana asada", "Manfred Heyde", "CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0", "https://commons.wikimedia.org/wiki/File:Bratapfel300.jpg"], "mousse": ["Mousse de chocolate", "Lu from Seattle", "CC BY 2.0", "https://creativecommons.org/licenses/by/2.0", "https://commons.wikimedia.org/wiki/File:Chocolate_coffee_mousse.jpg"], "panqueque": ["Panqueque", "Juanedc", "CC BY 2.0", "https://creativecommons.org/licenses/by/2.0", "https://commons.wikimedia.org/wiki/File:Panqueques_(8724000568).jpg"], "tiramisu": ["Tiramisú", "Navneet Sharma", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0", "https://commons.wikimedia.org/wiki/File:Tiramisu_dessert.jpg"], "yogur": ["Yogur con granola", "Missvain", "CC0", "https://creativecommons.org/publicdomain/zero/1.0/", "https://commons.wikimedia.org/wiki/File:Granola_and_yogurt_-_Bubbles_%2B_Brunch_2018_-_Sarah_Stierch_02.jpg"], "empanadas": ["Empanadas", "Horacio Cambeiro", "CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0", "https://commons.wikimedia.org/wiki/File:Argentine_oven-baked_empanadas_served_on_a_decorative_plate.jpg"], "lasagna": ["Lasaña", "jeffreyw", "CC BY 2.0", "https://creativecommons.org/licenses/by/2.0", "https://commons.wikimedia.org/wiki/File:Lasagna_(1).jpg"], "tallarines": ["Tallarines y otras pastas", "Horacio Cambeiro", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0", "https://commons.wikimedia.org/wiki/File:Tallarines_caseros_argentinos_servidos_con_salsa_tradicional.jpg"]};
+  function creditoDe(ruta) { var k = String(ruta).replace(/^fotos\//, '').replace(/\.jpg$/, ''); return CREDITOS[k] || null; }
+  function lineaCredito(ruta) { var c = creditoDe(ruta); return c ? '<div style="font-size:12px;color:#80868b;margin:-6px 0 12px">Foto ilustrativa: ' + esc(c[1]) + ', ' + esc(c[2]) + ' · Wikimedia Commons</div>' : ''; }
+  function verCreditos() {
+    var h = '<h3>Créditos de las fotos</h3><div style="color:#5f6368;font-size:14px;line-height:1.4;margin-bottom:10px">Las fotos son ilustrativas, de Wikimedia Commons, con licencias libres. Están recortadas y achicadas para la app.</div>';
+    Object.keys(CREDITOS).forEach(function (k) { var c = CREDITOS[k];
+      h += '<div style="font-size:14px;line-height:1.4;padding:8px 0;border-bottom:1px solid #e4e4e4"><b>' + esc(c[0]) + '</b><br>' + esc(c[1]) + ' · <a href="' + esc(c[3]) + '" target="_blank" rel="noopener">' + esc(c[2]) + '</a> · <a href="' + esc(c[4]) + '" target="_blank" rel="noopener">ver original</a></div>'; });
+    guia(h + '<div style="height:12px"></div>', false);
+  }
+  function foto(nombre, esPostre) {
+    var n = sinTildes(nombre), lista = esPostre ? FOTOS_POSTRE : FOTOS_PLATO;
+    for (var i = 0; i < lista.length; i++) {
+      if (n.indexOf(lista[i][0]) > -1) {
+        if (lista[i][0] === 'raviol') return 'fotos/' + (/pomodoro|ricota|verdura/.test(n) && !/tuco|carne/.test(n) ? 'ravioles_pomodoro' : 'ravioles_tuco') + '.jpg';
+        return 'fotos/' + lista[i][1] + '.jpg';
+      }
+    }
+    return 'fotos/' + (esPostre ? 'postre' : 'plato') + '.jpg';
+  }
+
+  // ---------- Barra de abajo ----------
+  var ICONOS = {
+    inicio: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+    elegir: '<circle cx="12" cy="13" r="7"/><circle cx="12" cy="13" r="3.5"/><path d="M2 4v6a2 2 0 0 0 2 2M4 4v16M22 4c-1.5 1-2 3-2 5s1 3 2 3v8"/>',
+    pedido: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 15h3"/>',
+    opinion: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
+    datos: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>'
+  };
+  var PESTANAS = [['inicio', 'Inicio'], ['elegir', 'Elegir'], ['pedido', 'Mi semana'], ['opinion', 'Opinión'], ['datos', 'Mis datos']];
+  function svg(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + ICONOS[n] + '</svg>'; }
+
+  function barra(acciones, conPestanas) {
+    var f = document.getElementById('fijo'), a = document.getElementById('acciones'), p = document.getElementById('pestanas');
+    a.innerHTML = acciones || ''; a.style.display = acciones ? 'flex' : 'none';
+    if (conPestanas) {
+      p.innerHTML = PESTANAS.map(function (x) { return '<button class="' + (vista === x[0] ? 'activa' : '') + '" onclick="ir(\'' + x[0] + '\')">' + svg(x[0]) + x[1] + '</button>'; }).join('');
+      p.style.display = 'flex';
+    } else p.style.display = 'none';
+    f.style.display = acciones || conPestanas ? 'block' : 'none';
+    requestAnimationFrame(function () { document.body.style.paddingBottom = (f.style.display === 'none' ? 20 : f.offsetHeight + 20) + 'px'; });
+  }
+
+  function pasos(n) {
+    var z = document.getElementById('pasosZona');
+    if (!n) { z.style.display = 'none'; return; }
+    z.style.display = 'block';
+    document.querySelectorAll('#pasos span').forEach(function (s, i) { s.className = i < n ? 'hecho' : ''; });
+    document.getElementById('pasosTxt').textContent = n === 1 ? 'Paso 1 de 2: tus datos (una sola vez)' : 'Paso 2 de 2: restricciones';
+  }
+
+  var PANTALLAS = { datos: function () { return pantallaDatos(); }, restricciones: function () { return pantallaRestricciones(); }, inicio: function () { return pantallaInicio(); }, elegir: function () { return pantallaElegir(); }, pedido: function () { return pantallaPedido(); }, opinion: function () { return pantallaOpinion(); } };
+  function dibujar(mantenerScroll) {
+    var y = window.scrollY;
+    var f = PANTALLAS[vista];
+    document.getElementById('contenido').innerHTML = f ? f() : '<div class="cargando">Cargando el menú…</div>';
+    document.getElementById('instalar').style.display = !instalada && (pedidoInstalar || esIOS || mostrarSiempre) && !instalarOculto && (vista === 'inicio' || (vista === 'datos' && !yo.registrado)) ? 'flex' : 'none';
+    window.scrollTo(0, mantenerScroll ? y : 0);
+  }
+
+  function ir(v) {
+    if (!yo.registrado) return;
+    if (v === 'datos') borrador = null;
+    if (v === 'elegir' && vista !== 'elegir') empezarEleccion();
+    if (v !== 'pedido') recienTerminado = false;
+    vista = v; dibujar();
+  }
+
+  // ---------- Arranque ----------
+  function cargarMenu() {
+    return llamar('obtenerMenu', [yo.registrado ? yo.celular : '']).then(function (d) {
+      menu = d; guardarLs('perso-menu', d);
+      if (yo.registrado) {
+        Object.keys(d.elegidos || {}).forEach(function (f) { if (!guardando[f]) elecciones[f] = d.elegidos[f]; });
+        guardarElecciones();
+      }
+      if (vista === 'cargando') vista = yo.registrado ? 'inicio' : 'datos';
+      if (vista !== 'restricciones' && vista !== 'opinion' && !(vista === 'datos' && borrador)) dibujar(true);
+    });
+  }
+
+  function iniciar() {
+    var y = leer('perso-yo');
+    if (y && typeof y === 'object') { for (var k in yo) if (k in y) yo[k] = y[k]; }
+    if (!Array.isArray(yo.restricciones)) yo.restricciones = [];
+    elecciones = leer('perso-elecciones') || {};
+    var m = leer('perso-menu');
+    if (m) menu = m;
+    if (yo.registrado && yo.nombre && yo.celular) { if (m) { vista = 'inicio'; dibujar(); } }
+    else { yo.registrado = false; vista = 'datos'; dibujar(); }
+    cargarMenu().catch(function (e) {
+      if (!menu && yo.registrado) document.getElementById('contenido').innerHTML = '<div class="cargando">No se pudo cargar el menú.<br><br><button class="boton sec" onclick="location.reload()">Probar de nuevo</button></div>';
+      avisar(e.message, true);
+    });
+  }
+
+  // ---------- Registro (una sola vez) y Mis datos ----------
+  function pantallaDatos() {
+    var primera = !yo.registrado;
+    pasos(primera ? 1 : 0);
+    if (!borrador) borrador = { nombre: yo.nombre, celular: yo.celular, hotel: yo.hotel, sector: yo.sector, sectorOtro: !!(yo.sector && sectores().indexOf(yo.sector) < 0), acepta: yo.acepta, restricciones: yo.restricciones.slice(), detalle: yo.detalle };
+    barra(primera ? '<button class="boton" id="btnSeguir" onclick="seguirDatos()">Seguir</button>' : '<button class="boton" id="btnSeguir" onclick="guardarMisDatos()">Guardar mis datos</button>', !primera);
+    var h = '<div class="explica">' + (primera ? '¡Hola! Acá avisás qué vas a almorzar en el comedor del personal, así la cocina prepara lo justo. Anotate con tus datos: <b>se hace una sola vez</b>.' : 'Tus datos. Cambiá lo que necesites y tocá <b>Guardar mis datos</b>.') + '</div>';
+    h += '<div class="caja"><label class="campo" for="nombre">Tu nombre y apellido</label><input type="text" id="nombre" autocomplete="name" value="' + esc(borrador.nombre) + '" placeholder="Ej.: María Pérez" oninput="borrador.nombre=this.value">' +
+      '<label class="campo" for="celular">Tu celular</label><input type="tel" id="celular" inputmode="numeric" autocomplete="tel" value="' + esc(borrador.celular) + '" placeholder="Ej.: 099 123 456" oninput="borrador.celular=this.value" style="margin-bottom:4px"></div>';
+    h += '<div class="caja"><label class="campo">¿En qué hotel trabajás?<small>Si trabajás en más de uno, elegí donde estás la mayoría de los días.</small></label><div class="hoteles">' +
+      hoteles().map(function (x, i) { return '<button type="button" class="' + (borrador.hotel === x ? 'activa' : '') + '" onclick="elegirHotel(' + i + ')">' + esc(x) + '</button>'; }).join('') + '</div>';
+    var otro = borrador.sectorOtro, v = otro ? '__otro' : (borrador.sector || '');
+    h += '<label class="campo" for="selSector">Tu sector</label><select id="selSector" class="campo-sel" onchange="elegirSector(this.value)">' +
+      (v ? '' : '<option value="" selected disabled>Elegí tu sector</option>') +
+      sectores().map(function (s) { return '<option value="' + esc(s) + '"' + (v === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') +
+      '<option value="__otro"' + (otro ? ' selected' : '') + '>Otro…</option></select>';
+    if (otro) h += '<input type="text" id="sector" maxlength="60" value="' + esc(borrador.sector) + '" placeholder="Escribí tu sector" oninput="borrador.sector=this.value">';
+    h += '</div><div class="caja">' + marca('acepta', borrador.acepta, 'Quiero recibir el menú por WhatsApp', 'Te llega a este celular. Lo podés sacar cuando quieras desde Mis datos.') + '</div>';
+    if (!primera) h += '<div class="titulo-grupo">Restricciones</div>' + listaRestricciones() + '<button class="boton sec" style="width:100%;margin-top:6px" onclick="verCreditos()">Créditos de las fotos</button>';
+    return h;
+  }
+  function elegirHotel(i) { borrador.hotel = hoteles()[i]; dibujar(true); }
+  function elegirSector(v) {
+    if (v === '__otro') { borrador.sectorOtro = true; if (sectores().indexOf(borrador.sector) > -1) borrador.sector = ''; dibujar(true); var i = document.getElementById('sector'); if (i) i.focus(); return; }
+    borrador.sector = v; borrador.sectorOtro = false; dibujar(true);
+  }
+
+  function marca(id, si, texto, ayuda) {
+    return '<button type="button" class="marca' + (si ? ' si' : '') + '" id="' + id + '" onclick="tocarMarca(\'' + id + '\')"><span class="tilde">' + (si ? '✓' : '') + '</span><span>' + esc(texto) + (ayuda ? '<small>' + esc(ayuda) + '</small>' : '') + '</span></button>';
+  }
+  function tocarMarca(id) {
+    if (id === 'acepta') borrador.acepta = !borrador.acepta;
+    else if (id === 'ninguna') { borrador.restricciones = []; borrador.detalle = ''; }
+    else {
+      var r = RESTRICCIONES[Number(id.slice(1))], p = borrador.restricciones.indexOf(r);
+      if (p > -1) borrador.restricciones.splice(p, 1); else borrador.restricciones.push(r);
+    }
+    dibujar(true);
+  }
+  function listaRestricciones() {
+    var h = marca('ninguna', borrador.restricciones.length === 0, 'No tengo ninguna');
+    RESTRICCIONES.forEach(function (r, i) { h += marca('r' + i, borrador.restricciones.indexOf(r) > -1, r, AYUDA_RESTR[r]); });
+    if (borrador.restricciones.some(function (r) { return PIDEN_DETALLE.indexOf(r) > -1; })) {
+      h += '<div class="caja"><label class="campo" for="detalle">Contanos el detalle<small>Por ejemplo: alergia al maní, no como cerdo.</small></label><textarea id="detalle" rows="2" maxlength="200" oninput="borrador.detalle=this.value">' + esc(borrador.detalle) + '</textarea></div>';
+    }
+    h += '<div style="font-size:14px;color:#5f6368;line-height:1.4;margin-bottom:10px">Si sos vegetariano no hace falta marcar nada: elegí el plato vegetariano cada día.</div>';
+    return h;
+  }
+
+  function validarDatos() {
+    var n = String(borrador.nombre).trim(), c = String(borrador.celular).replace(/\D/g, '');
+    if (n.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g, '').length < 3) { avisar('Escribí tu nombre y apellido.', true); return null; }
+    if (c.length < 8 || c.length > 15) { avisar('Revisá el celular. Tiene que tener entre 8 y 15 números.', true); return null; }
+    if (hoteles().indexOf(borrador.hotel) < 0) { avisar('Elegí en qué hotel trabajás.', true); return null; }
+    var s = String(borrador.sector || '').trim();
+    if (s.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g, '').length < 2) { avisar(borrador.sectorOtro ? 'Escribí tu sector.' : 'Elegí tu sector.', true); return null; }
+    if (borrador.restricciones.some(function (r) { return PIDEN_DETALLE.indexOf(r) > -1; }) && !String(borrador.detalle).trim()) { avisar('Escribí el detalle de tu alergia o restricción.', true); return null; }
+    return { nombre: n, celular: c, hotel: borrador.hotel, sector: s };
+  }
+  function seguirDatos() { if (validarDatos()) { vista = 'restricciones'; dibujar(); } }
+
+  function pantallaRestricciones() {
+    pasos(2);
+    barra('<button class="boton sec" onclick="vista=\'datos\';dibujar()">Atrás</button><button class="boton" id="btnSeguir" onclick="terminarRegistro()">Listo, entrar</button>', false);
+    return '<div class="explica">¿Tenés alguna restricción con la comida? Marcá todas las que correspondan. Si no tenés ninguna, dejá marcada la primera.</div>' + listaRestricciones();
+  }
+
+  function enviarDatos(despues, textoBoton) {
+    var v = validarDatos(); if (!v || ocupado) return;
+    ocupado = true;
+    var b = document.getElementById('btnSeguir'); if (b) { b.disabled = true; b.textContent = 'Guardando…'; }
+    var celularCambio = v.celular !== yo.celular;
+    llamar('registrarPersona', [{ nombre: v.nombre, celular: v.celular, hotel: v.hotel, sector: v.sector, acepta: borrador.acepta, restricciones: borrador.restricciones, detalle: borrador.detalle }]).then(function () {
+      ocupado = false;
+      yo.nombre = v.nombre; yo.celular = v.celular; yo.hotel = v.hotel; yo.sector = v.sector; yo.acepta = borrador.acepta; yo.restricciones = borrador.restricciones.slice();
+      yo.detalle = borrador.restricciones.some(function (r) { return PIDEN_DETALLE.indexOf(r) > -1; }) ? String(borrador.detalle).trim() : '';
+      yo.registrado = true; guardarYo(); borrador = null;
+      if (celularCambio) { elecciones = {}; guardarElecciones(); }
+      vista = 'inicio'; pasos(0); dibujar();
+      despues();
+      cargarMenu().catch(function () {});
+    }, function (e) {
+      ocupado = false; if (b) { b.disabled = false; b.textContent = textoBoton; }
+      avisar(e.message, true);
+    });
+  }
+  function terminarRegistro() { enviarDatos(function () { avisar('¡Listo, ' + primerNombre() + '! Ya podés avisar qué almorzás.'); }, 'Listo, entrar'); }
+  function guardarMisDatos() { enviarDatos(function () { avisar('Tus datos quedaron guardados.'); }, 'Guardar mis datos'); }
+
+  // ---------- Ayudas del menú ----------
+  function abiertos() { return (menu ? menu.dias || [] : []).filter(function (d) { return !d.cerrado; }); }
+  function elegido(d) { var e = elecciones[d.fecha]; return e && e.plato && e.plato !== 'Cancelado' ? e : null; }
+  function cancelado(d) { var e = elecciones[d.fecha]; return !!(e && e.plato === 'Cancelado'); }
+  function resuelto(d) { return !!(elegido(d) || cancelado(d)); }
+  function diaPorFecha(f) { return (menu ? menu.dias || [] : []).filter(function (d) { return d.fecha === f; })[0]; }
+  function nombrePlato(d, plato) { return plato === 'Vegetariano' ? d.vegetariano : d.comun; }
+  function nombreDia(d) { return d.dia + ' ' + d.fecha.slice(0, 5); }
+
+  // ---------- Inicio ----------
+  function pantallaInicio() {
+    pasos(0); barra('', true);
+    if (!menu) return '<div class="cargando">Cargando el menú…</div>';
+    var ab = abiertos(), hechos = ab.filter(resuelto).length, prox = ab[0] || (menu.dias || [])[menu.dias.length - 1];
+    var fotos = prox ? [foto(prox.comun), foto(prox.vegetariano)] : ['fotos/plato.jpg', 'fotos/postre.jpg'];
+    var h = '<div class="portada"><div class="fotos">' + fotos.map(function (f) { return '<img src="' + f + '" alt="">'; }).join('') + '</div>' +
+      '<div class="texto"><div class="hola">Hola, ' + esc(primerNombre()) + '</div><div class="prox">' + (prox ? (ab.length ? 'Lo próximo: ' + esc(nombreDia(prox)) : 'Por ahora no hay días abiertos') : 'Todavía no hay menú cargado') + '</div></div></div>';
+    if (!yo.hotel || !yo.sector) h += '<div class="alerta">Falta un dato: <b>tu hotel y tu sector</b>, para que la cocina sepa dónde se come.<button class="boton sec" style="width:100%;margin-top:10px" onclick="ir(\'datos\')">Completar mis datos</button></div>';
+    if (ab.length) {
+      h += '<div class="progreso"><b>' + (hechos === ab.length ? '¡Ya avisaste todos los días!' : 'Avisaste ' + hechos + ' de ' + ab.length + ' días') + '</b>' +
+        '<div class="barra"><div style="width:' + Math.round(hechos / ab.length * 100) + '%"></div></div></div>';
+    }
+    h += botonGrande('elegir', '¿Qué vas a almorzar?', hechos < ab.length ? 'Común o vegetariano, día por día' : 'Podés cambiar lo que elegiste', true);
+    h += botonGrande('pedido', 'Mi semana', 'Lo que avisaste para cada día');
+    h += botonGrande('opinion', 'Dejanos tu opinión', 'Lo lee la gente de la cocina');
+    return h;
+  }
+  function botonGrande(v, t, s, prin) {
+    return '<button class="grande' + (prin ? ' prin' : '') + '" onclick="ir(\'' + v + '\')"><span class="ic">' + svg(v) + '</span><span>' + esc(t) + '<small>' + esc(s) + '</small></span><span class="flecha-d">›</span></button>';
+  }
+
+  // ---------- Elegir: día por día ----------
+  function empezarEleccion(fecha) {
+    var ab = abiertos();
+    var d = (fecha && diaPorFecha(fecha)) || ab.filter(function (x) { return !resuelto(x); })[0] || ab[0];
+    pasoFecha = d ? d.fecha : null;
+  }
+
+  function pantallaElegir() {
+    pasos(0);
+    if (!menu) { barra('', true); return '<div class="cargando">Cargando el menú…</div>'; }
+    var ab = abiertos();
+    if (!ab.length) {
+      barra('<button class="boton" onclick="ir(\'pedido\')">Ver mi semana</button>', true);
+      return '<div class="caja">Por ahora no hay días abiertos para avisar. ' + ((menu.dias || []).length ? 'En <b>Mi semana</b> ves lo que avisaste.' : 'Todavía no está cargado el menú.') + '</div>';
+    }
+    var d = diaPorFecha(pasoFecha);
+    if (!d || d.cerrado) { empezarEleccion(); d = diaPorFecha(pasoFecha); }
+    var pos = ab.indexOf(d), e = elegido(d) || {}, ultimo = pos === ab.length - 1;
+    var h = '<div class="chips">' + ab.map(function (x) {
+      return '<button class="' + (x === d ? 'activa' : elegido(x) ? 'ok' : cancelado(x) ? 'cancel' : '') + '" onclick="irADia(\'' + x.fecha + '\')">' + (x === d ? '' : elegido(x) ? '✓ ' : cancelado(x) ? '✕ ' : '') + esc(x.dia.slice(0, 3)) + ' ' + esc(x.fecha.slice(0, 5)) + '</button>';
+    }).join('') + '</div>';
+    h += '<div class="cab-dia"><h2>' + esc(d.dia) + ' ' + esc(d.fecha.slice(0, 5)) + '</h2>' + (guardando[d.fecha] ? '<span class="guardando-txt">Guardando…</span>' : '<span class="n">Día ' + (pos + 1) + ' de ' + ab.length + '</span>') + '</div>';
+    h += '<div class="hasta">Podés avisar o cambiar hasta el ' + esc(d.cierra) + '</div>';
+    if (yo.restricciones.indexOf('Vegano') > -1) h += '<div class="alerta">Marcaste que sos vegano: elegí el vegetariano y la cocina lo prepara sin huevo ni lácteos.</div>';
+    if (cancelado(d)) h += '<div class="alerta"><b>Avisaste que este día no almorzás.</b> Si cambiás de idea, elegí un plato.</div>';
+    h += tarjetaPlato(d, 'Común', e.plato === 'Común') + tarjetaPlato(d, 'Vegetariano', e.plato === 'Vegetariano');
+    if (d.postre) h += '<div class="postre-dia"><img src="' + foto(d.postre, true) + '" alt="" loading="lazy"><div><small>Postre del día</small>' + esc(d.postre) + (yo.restricciones.indexOf('Diabetes (sin azúcar)') > -1 ? '<div style="font-size:13px;color:#5f6368">Para vos, sin azúcar agregada.</div>' : '') + '</div></div>';
+    if (!cancelado(d)) h += '<button class="boton sec" style="width:100%;margin-bottom:14px" onclick="pedirCancelar(\'' + d.fecha + '\')">No voy a almorzar este día</button>';
+    barra(ultimo ? '<button class="boton" onclick="terminar()">Terminar ✓</button>'
+                 : '<button class="boton sec" onclick="terminar()">Terminar</button><button class="boton" onclick="siguienteDia()">Siguiente día ›</button>', true);
+    return h;
+  }
+
+  function tarjetaPlato(d, plato, sel) {
+    var nom = nombrePlato(d, plato), ing = plato === 'Vegetariano' ? d.ingVegetariano : d.ingComun;
+    return '<div class="tarjeta' + (sel ? ' elegida' : '') + '" role="button" onclick="elegirPlato(\'' + plato + '\')"><img class="foto" src="' + foto(nom) + '" alt="" loading="lazy">' +
+      '<button class="info" onclick="event.stopPropagation();verInfo(\'' + plato + '\')">+ info</button><span class="marca-ok">✓</span>' +
+      '<div class="cuerpo"><div class="tipo ' + (plato === 'Común' ? 'c' : 'v') + '">' + (plato === 'Común' ? 'Plato común' : 'Plato vegetariano') + '</div><div class="nom">' + esc(nom) + '</div>' +
+      (ing ? '<div class="ing">' + esc(ing) + '</div>' : '') + (celiaco() && d.sinTacc ? '<div class="nota">Sin TACC ese día: ' + esc(d.sinTacc) + '</div>' : '') + '</div></div>';
+  }
+
+  function verInfo(plato) {
+    var d = diaPorFecha(pasoFecha); if (!d) return;
+    var nom = nombrePlato(d, plato), ing = plato === 'Vegetariano' ? d.ingVegetariano : d.ingComun;
+    var h = '<img class="foto-info" src="' + foto(nom) + '" alt="">' + lineaCredito(foto(nom)) + '<h3>' + esc(nom) + '</h3>' +
+      '<div class="titulo-grupo">Ingredientes</div><div style="font-size:16px;line-height:1.5;margin-bottom:12px">' + esc(ing || 'La cocina todavía no cargó los ingredientes de este plato.') + '</div>';
+    if (d.sinTacc) h += '<div class="titulo-grupo">Versión sin TACC</div><div style="font-size:16px;line-height:1.5;margin-bottom:12px">' + esc(d.sinTacc) + '</div>';
+    if (yo.restricciones.indexOf('Vegano') > -1 && plato === 'Vegetariano') h += '<div class="alerta">Para vos se prepara sin huevo ni lácteos.</div>';
+    guia(h, false, '<button class="boton" onclick="cerrarGuia();elegirPlato(\'' + plato + '\')">Elegir este plato</button><button class="boton sec" style="width:100%" onclick="cerrarGuia()">Cerrar</button>');
+  }
+
+  function irADia(f) { pasoFecha = f; dibujar(); }
+  function siguienteDia() {
+    var ab = abiertos(), d = diaPorFecha(pasoFecha), i = ab.indexOf(d);
+    if (i < ab.length - 1) { pasoFecha = ab[i + 1].fecha; dibujar(); } else terminar();
+  }
+  function terminar() { recienTerminado = true; vista = 'pedido'; dibujar(); }
+
+  function elegirPlato(plato) {
+    var d = diaPorFecha(pasoFecha); if (!d || d.cerrado) return;
+    var antes = elecciones[d.fecha] ? { plato: elecciones[d.fecha].plato } : null;
+    elecciones[d.fecha] = { plato: plato };
+    guardando[d.fecha] = (guardando[d.fecha] || 0) + 1; guardarElecciones(); dibujar(true);
+    llamar('guardarSemana', [{ nombre: yo.nombre, celular: yo.celular, hotel: yo.hotel || undefined, sector: yo.sector || undefined, restricciones: yo.restricciones, detalle: yo.detalle, elecciones: [{ fecha: d.fecha, plato: plato }] }]).then(function (r) {
+      if (!--guardando[d.fecha]) delete guardando[d.fecha];
+      var g = r && r.guardados && r.guardados[0];
+      if (g && !guardando[d.fecha]) elecciones[d.fecha] = { plato: g.plato };
+      guardarElecciones(); dibujar(true);
+    }, function (err) {
+      if (!--guardando[d.fecha]) delete guardando[d.fecha];
+      if (antes) elecciones[d.fecha] = antes; else delete elecciones[d.fecha];
+      guardarElecciones(); dibujar(true);
+      avisar(err.message, true);
+    });
+  }
+
+  // ---------- Mi semana ----------
+  function pantallaPedido() {
+    pasos(0);
+    if (!menu) { barra('', true); return '<div class="cargando">Cargando el menú…</div>'; }
+    var dias = menu.dias || [];
+    var ab = abiertos(), faltan = ab.filter(function (d) { return !resuelto(d); }), enCurso = Object.keys(guardando).length > 0;
+    var h = '';
+    if (ab.length && !faltan.length) {
+      h += '<div class="listo"><div class="check">✓</div><b>' + (recienTerminado ? '¡Listo, ' + esc(primerNombre()) + '!' : '¡Ya avisaste todo!') + '</b>' +
+        (enCurso ? 'Guardando lo último…' : 'La cocina ya sabe qué almorzás. Tocá un día si querés cambiarlo.') + '</div>';
+      barra('', true);
+    } else if (faltan.length) {
+      h += '<div class="falta"><b>Te ' + (faltan.length === 1 ? 'falta avisar 1 día' : 'faltan avisar ' + faltan.length + ' días') + '.</b> Si no avisás, la cocina no sabe si venís y puede no alcanzar.</div>';
+      barra('<button class="boton" onclick="elegirFalta()">Avisar lo que falta</button>', true);
+    } else barra('', true);
+    if (!dias.length) return h + '<div class="caja">Todavía no está cargado el menú.</div>';
+    dias.forEach(function (d) {
+      var e = elegido(d), can = cancelado(d);
+      var estado = guardando[d.fecha] ? '<span class="guardando-txt">Guardando…</span>' : can ? '<span class="estado cancelado">No almuerzo</span>' : e ? '<span class="estado ok">Avisado ✓</span>' : d.cerrado ? '<span class="estado cerrado">Cerrado</span>' : '<span class="estado falta">Falta avisar</span>';
+      h += '<div class="dia-res"' + (d.cerrado ? '' : ' role="button" onclick="cambiarDia(\'' + d.fecha + '\')"') + '><div class="cab"><b>' + esc(nombreDia(d)) + '</b>' + estado + '</div>';
+      if (can) h += '<div class="vacio">' + (d.cerrado ? 'Avisaste que no almorzabas.' : 'Avisaste que no almorzás. Tocá acá si cambiás de idea, hasta el ' + esc(d.cierra) + '.') + '</div>';
+      else if (e) { var nom = nombrePlato(d, e.plato); h += '<div class="item"><img src="' + foto(nom) + '" alt="" loading="lazy"><div><small>' + (e.plato === 'Común' ? 'Plato común' : 'Vegetariano') + '</small>' + esc(nom) + '</div></div>'; }
+      else h += '<div class="vacio">' + (d.cerrado ? 'No avisaste para este día.' : 'Tocá acá para avisar. Tenés hasta el ' + esc(d.cierra) + '.') + '</div>';
+      if (!d.cerrado && !can) h += '<button class="cancelar-dia" onclick="event.stopPropagation();pedirCancelar(\'' + d.fecha + '\')">No voy a almorzar este día</button>';
+      h += '</div>';
+    });
+    return h;
+  }
+  function pedirCancelar(f) {
+    var d = diaPorFecha(f); if (!d || d.cerrado) return;
+    guia('<h3>¿No almorzás el ' + esc(nombreDia(d)) + '?</h3><div style="color:#5f6368;font-size:16px;line-height:1.45;margin-bottom:16px">La cocina te descuenta de ese día. Si cambiás de idea, podés volver a elegir hasta el ' + esc(d.cierra) + '.</div>', false,
+      '<button class="boton" style="background:var(--rojo)" onclick="cerrarGuia();cancelarDia(\'' + f + '\')">Sí, no almuerzo ese día</button><button class="boton sec" style="width:100%" onclick="cerrarGuia()">Volver</button>');
+  }
+  function cancelarDia(f) {
+    var d = diaPorFecha(f); if (!d || d.cerrado) return;
+    var antes = elecciones[f] ? { plato: elecciones[f].plato } : null;
+    elecciones[f] = { plato: 'Cancelado' };
+    guardando[f] = (guardando[f] || 0) + 1; guardarElecciones(); dibujar(true);
+    llamar('cancelarDia', [{ nombre: yo.nombre, celular: yo.celular, fecha: f }]).then(function () {
+      if (!--guardando[f]) delete guardando[f];
+      guardarElecciones(); dibujar(true);
+      avisar('Listo, avisaste que el ' + nombreDia(d) + ' no almorzás.');
+    }, function (err) {
+      if (!--guardando[f]) delete guardando[f];
+      if (antes) elecciones[f] = antes; else delete elecciones[f];
+      guardarElecciones(); dibujar(true);
+      avisar(err.message, true);
+    });
+  }
+  function cambiarDia(f) { empezarEleccion(f); recienTerminado = false; vista = 'elegir'; dibujar(); }
+  function elegirFalta() { empezarEleccion(); vista = 'elegir'; dibujar(); }
+
+  // ---------- Opinión ----------
+  function pantallaOpinion() {
+    pasos(0);
+    barra('<button class="boton" id="btnOpinion" onclick="enviarOpinion()">Enviar</button>', true);
+    var h = '<div class="explica">Contanos qué te pareció. Lo lee la gente de la cocina y sirve para mejorar.</div>';
+    h += '<div class="titulo-grupo">¿Sobre qué es?</div><div class="temas">' + TEMAS.map(function (t, i) { return '<button class="' + (opinion.tema === t ? 'activa' : '') + '" onclick="opinion.tema=TEMAS[' + i + '];dibujar(true)">' + esc(t) + '</button>'; }).join('') + '</div>';
+    h += '<div class="caja"><label class="campo" for="texto">Tu comentario, sugerencia o reclamo</label><textarea id="texto" rows="5" maxlength="600" placeholder="Ej.: el guiso estaba muy rico, pero la porción quedó corta." oninput="opinion.texto=this.value">' + esc(opinion.texto) + '</textarea>' +
+      '<div style="font-size:14px;color:#5f6368">Va con tu nombre, así te pueden responder si hace falta.</div></div>';
+    return h;
+  }
+  function enviarOpinion() {
+    if (ocupado) return;
+    if (!opinion.tema) { avisar('Elegí sobre qué es tu comentario.', true); return; }
+    if (String(opinion.texto).replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9]/g, '').length < 3) { avisar('Escribí tu comentario antes de enviar.', true); return; }
+    ocupado = true;
+    var b = document.getElementById('btnOpinion'); if (b) { b.disabled = true; b.textContent = 'Enviando…'; }
+    llamar('guardarOpinion', [{ nombre: yo.nombre, celular: yo.celular, tema: opinion.tema, texto: opinion.texto }]).then(function () {
+      ocupado = false; opinion = { tema: '', texto: '' };
+      vista = 'inicio'; dibujar();
+      guia('<div class="gracias"><div class="check">✓</div><h3>¡Gracias, ' + esc(primerNombre()) + '!</h3><div style="color:#5f6368;font-size:16px;line-height:1.45;margin-bottom:16px">Tu comentario le llegó a la cocina.</div></div>', false);
+    }, function (e) {
+      ocupado = false; if (b) { b.disabled = false; b.textContent = 'Enviar'; }
+      avisar(e.message, true);
+    });
+  }
+
+  // ---------- Instalar la app en el celular ----------
+  var pedidoInstalar = null, instalarOculto = false, mostrarSiempre = true;
+  var instalada = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  var esIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  function ocultarInstalar() { instalarOculto = true; document.getElementById('instalar').style.display = 'none'; }
+  function cerrarGuia() { document.getElementById('guia').classList.remove('visible'); document.getElementById('guiaFlecha').style.display = 'none'; }
+  function guia(html, flecha, botones) {
+    document.getElementById('guiaHoja').innerHTML = html + (botones || '<button class="boton" onclick="cerrarGuia()">Entendido</button>');
+    document.getElementById('guiaFlecha').style.display = flecha ? 'block' : 'none';
+    document.getElementById('guiaHoja').style.paddingBottom = flecha ? 'calc(64px + env(safe-area-inset-bottom))' : '';
+    document.getElementById('guiaHoja').scrollTop = 0;
+    document.getElementById('guia').classList.add('visible');
+  }
+  function instalarApp() {
+    if (pedidoInstalar) {
+      pedidoInstalar.prompt();
+      pedidoInstalar.userChoice.then(function (r) {
+        pedidoInstalar = null;
+        if (r && r.outcome === 'accepted') { ocultarInstalar(); avisar('¡Listo! PERSO quedó en tu pantalla de inicio.'); }
+      });
+      return;
+    }
+    if (esIOS) {
+      guia('<h3>Instalar en iPhone</h3><div style="color:#5f6368">Apple no deja instalar con un solo botón. Son dos toques:</div>' +
+        '<ol><li>Tocá <span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#002fa7" stroke-width="2"><path d="M12 3v12M7 8l5-5 5 5M5 12v8h14v-8"/></svg></span> <b>Compartir</b>, abajo en el medio.</li>' +
+        '<li>Bajá y tocá <b>Agregar a pantalla de inicio</b>, y después <b>Agregar</b>.</li></ol>' +
+        '<div style="font-size:14px;color:#5f6368;margin-bottom:12px">Tiene que estar abierta en Safari. Si la abriste desde WhatsApp, tocá primero los tres puntos y elegí <b>Abrir en Safari</b>. Una vez instalada, anotate de nuevo ahí adentro: el iPhone guarda los datos de la app aparte de los de Safari.</div>', true);
+      return;
+    }
+    guia('<h3>Instalar la app</h3><div style="color:#5f6368">Tu navegador todavía no habilitó el botón. Hacelo así:</div>' +
+      '<ol><li>Tocá el menú <b>⋮</b> arriba a la derecha.</li><li>Elegí <b>Instalar app</b> o <b>Agregar a la pantalla principal</b>.</li></ol>' +
+      '<div style="font-size:14px;color:#5f6368;margin-bottom:12px">Funciona mejor en Chrome. Si la abriste desde WhatsApp, tocá los tres puntos y elegí <b>Abrir en Chrome</b>.</div>', false);
+  }
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); pedidoInstalar = e; if (vista !== 'cargando') dibujar(true); });
+  window.addEventListener('appinstalled', function () { instalada = true; ocultarInstalar(); });
+  document.getElementById('instalarBtn').onclick = instalarApp;
+  if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); }); }
+
+  iniciar();
+</script>
+</body>
+</html>
