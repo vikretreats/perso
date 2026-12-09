@@ -43,7 +43,7 @@ function comidaDe_(v) { return String(v || '').trim() === 'Cena' ? 'Cena' : 'Alm
 function comidasDe_(v) { const l = lista_(v).filter(function (c) { return COMIDAS.indexOf(c) > -1; }); return l.length ? l : ['Almuerzo']; }
 
 function doGet() {
-  return HtmlService.createHtmlOutput('<p style="font-family:sans-serif;font-size:18px;padding:24px">PERSO se usa desde la app: <a href="https://shermidauru.github.io/perso/" target="_top">abrir PERSO</a>.</p>')
+  return HtmlService.createHtmlOutput('<p style="font-family:sans-serif;font-size:18px;padding:24px">PERSO se usa desde la app: <a href="https://vikretreats.github.io/perso/" target="_top">abrir PERSO</a>.</p>')
     .setTitle('PERSO · Vik JI');
 }
 
