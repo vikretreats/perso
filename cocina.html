@@ -157,7 +157,7 @@
       '<div class="tot"><div class="t">Sin TACC</div><div class="n">' + t.celiacos + '</div><div class="p">ya incluidos en el total</div></div>' +
       '<div class="tot"><div class="t">' + (comida === 'Cena' ? 'No cenan' : 'No almuerzan') + '</div><div class="n">' + t.cancelados + '</div></div>' +
       '<div class="tot"><div class="t">Sin avisar</div><div class="n">' + t.sinAvisar + '</div><div class="p">de ' + (datos.totalAnotados[comida] || 0) + ' anotados para ' + (comida === 'Cena' ? 'la cena' : 'el almuerzo') + '</div></div></div>';
-    h += '<div class="caja"><h3>Por hotel</h3><div class="tabla"><table><thead><tr><th>Hotel</th><th>Común</th><th>Veg.</th><th>Sin TACC</th><th>Total</th><th>' + (comida === 'Cena' ? 'No cenan' : 'No almuerzan') + '</th><th>Sin avisar</th></tr></thead><tbody>' +
+    h += '<div class="caja"><h3>Por propiedad</h3><div class="tabla"><table><thead><tr><th>Propiedad</th><th>Común</th><th>Veg.</th><th>Sin TACC</th><th>Total</th><th>' + (comida === 'Cena' ? 'No cenan' : 'No almuerzan') + '</th><th>Sin avisar</th></tr></thead><tbody>' +
       filas.map(function (f) { return '<tr><td>' + esc(f.hotel) + '</td><td>' + f.c.comun + '</td><td>' + f.c.veg + '</td><td>' + f.c.celiacos + '</td><td><b>' + (f.c.comun + f.c.veg) + '</b></td><td>' + f.c.cancelados + '</td><td>' + f.sa + '</td></tr>'; }).join('') +
       '</tbody><tfoot><tr><td>Total</td><td>' + t.comun + '</td><td>' + t.veg + '</td><td>' + t.celiacos + '</td><td>' + tot + '</td><td>' + t.cancelados + '</td><td>' + t.sinAvisar + '</td></tr></tfoot></table></div></div>';
     h += '<div class="caja"><h3>Con restricciones (' + m.especiales.length + ')</h3>' + (m.especiales.length ? m.especiales.map(function (e) {

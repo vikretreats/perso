@@ -1,5 +1,5 @@
 // Guarda la pantalla de la app para que abra rápido. Los datos del menú siempre se piden en línea.
-var CACHE = 'perso-v2';
+var CACHE = 'perso-v3';
 var ARCHIVOS = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png', 'icons/emblema.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ARCHIVOS); }).then(function () { return self.skipWaiting(); }));

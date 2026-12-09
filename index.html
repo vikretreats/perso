@@ -192,7 +192,7 @@
     'Otra': 'Contanos cuál es.'
   };
   var TEMAS = ['La comida', 'Las porciones', 'El horario', 'La app', 'Otra cosa'];
-  var HOTELES_BASE = ['Bahía Vik', 'Playa Vik', 'Estancia Vik', 'Wanderlust'];
+  var HOTELES_BASE = ['Estancia Vik', 'Playa Vik', 'Bahía Vik', 'Wanderlust', 'La Susana'];
   var SECTORES_BASE = ['Cocina', 'Housekeeping', 'Mantenimiento', 'Recepción', 'Salón y bar', 'Spa', 'Administración', 'Seguridad', 'Jardinería'];
 
   var menu = null, vista = 'cargando', ocupado = false;
@@ -334,8 +334,9 @@
     var h = '<div class="explica">' + (primera ? '¡Hola! Acá avisás qué vas a comer en el comedor del personal, así la cocina prepara lo justo. Anotate con tus datos: <b>se hace una sola vez</b>.' : 'Tus datos. Cambiá lo que necesites y tocá <b>Guardar mis datos</b>.') + '</div>';
     h += '<div class="caja"><label class="campo" for="nombre">Tu nombre y apellido</label><input type="text" id="nombre" autocomplete="name" value="' + esc(borrador.nombre) + '" placeholder="Ej.: María Pérez" oninput="borrador.nombre=this.value">' +
       '<label class="campo" for="celular">Tu celular</label><input type="tel" id="celular" inputmode="numeric" autocomplete="tel" value="' + esc(borrador.celular) + '" placeholder="Ej.: 099 123 456" oninput="borrador.celular=this.value" style="margin-bottom:4px"></div>';
-    h += '<div class="caja"><label class="campo">¿En qué hotel trabajás?<small>Si trabajás en más de uno, elegí donde estás la mayoría de los días.</small></label><div class="hoteles">' +
-      hoteles().map(function (x, i) { return '<button type="button" class="' + (borrador.hotel === x ? 'activa' : '') + '" onclick="elegirHotel(' + i + ')">' + esc(x) + '</button>'; }).join('') + '</div>';
+    h += '<div class="caja"><label class="campo" for="selHotel">¿Dónde trabajás?<small>Si trabajás en más de un lugar, elegí donde estás la mayoría de los días. Tu pedido le llega al chef de ese lugar.</small></label>' +
+      '<select id="selHotel" class="campo-sel" onchange="elegirHotel(this.value)">' + (borrador.hotel ? '' : '<option value="" selected disabled>Elegí dónde trabajás</option>') +
+      hoteles().map(function (x) { return '<option value="' + esc(x) + '"' + (borrador.hotel === x ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>';
     var otro = borrador.sectorOtro, v = otro ? '__otro' : (borrador.sector || '');
     h += '<label class="campo" for="selSector">Tu sector</label><select id="selSector" class="campo-sel" onchange="elegirSector(this.value)">' +
       (v ? '' : '<option value="" selected disabled>Elegí tu sector</option>') +
@@ -348,7 +349,7 @@
     if (!primera) h += '<div class="titulo-grupo">Restricciones</div>' + listaRestricciones() + '<button class="boton sec" style="width:100%;margin-top:6px" onclick="verCreditos()">Créditos de las fotos</button>';
     return h;
   }
-  function elegirHotel(i) { borrador.hotel = hoteles()[i]; dibujar(true); }
+  function elegirHotel(v) { if (hoteles().indexOf(v) > -1) borrador.hotel = v; dibujar(true); }
   function elegirSector(v) {
     if (v === '__otro') { borrador.sectorOtro = true; if (sectores().indexOf(borrador.sector) > -1) borrador.sector = ''; dibujar(true); var i = document.getElementById('sector'); if (i) i.focus(); return; }
     borrador.sector = v; borrador.sectorOtro = false; dibujar(true);
@@ -385,7 +386,7 @@
     var n = String(borrador.nombre).trim(), c = String(borrador.celular).replace(/\D/g, '');
     if (n.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g, '').length < 3) { avisar('Escribí tu nombre y apellido.', true); return null; }
     if (c.length < 8 || c.length > 15) { avisar('Revisá el celular. Tiene que tener entre 8 y 15 números.', true); return null; }
-    if (hoteles().indexOf(borrador.hotel) < 0) { avisar('Elegí en qué hotel trabajás.', true); return null; }
+    if (hoteles().indexOf(borrador.hotel) < 0) { avisar('Elegí dónde trabajás.', true); return null; }
     var s = String(borrador.sector || '').trim();
     if (s.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g, '').length < 2) { avisar(borrador.sectorOtro ? 'Escribí tu sector.' : 'Elegí tu sector.', true); return null; }
     if (!borrador.comidas.length) { avisar('Marcá si comés almuerzo, cena o las dos.', true); return null; }
@@ -450,7 +451,7 @@
     var ab = abiertos(), t = turnos(), hechos = t.length - faltan().length, prox = ab[0] || dias()[dias().length - 1];
     var h = '<div class="portada"><div class="fotos">' + (prox ? primeraFoto(prox) : ['fotos/plato.jpg', 'fotos/postre.jpg']).map(function (f) { return '<img src="' + f + '" alt="">'; }).join('') + '</div>' +
       '<div class="texto"><div class="hola">Hola, ' + esc(primerNombre()) + '</div><div class="prox">' + (prox ? (ab.length ? 'Lo próximo: ' + esc(nombreDia(prox)) : 'Por ahora no hay días abiertos') : 'Todavía no hay menú cargado') + '</div></div></div>';
-    if (!yo.hotel || !yo.sector) h += '<div class="alerta">Falta un dato: <b>tu hotel y tu sector</b>, para que la cocina sepa dónde se come.<button class="boton sec" style="width:100%;margin-top:10px" onclick="ir(\'datos\')">Completar mis datos</button></div>';
+    if (!yo.hotel || !yo.sector) h += '<div class="alerta">Falta un dato: <b>dónde trabajás y tu sector</b>, para que tu pedido le llegue al chef que corresponde.<button class="boton sec" style="width:100%;margin-top:10px" onclick="ir(\'datos\')">Completar mis datos</button></div>';
     if (t.length) {
       h += '<div class="progreso"><b>' + (hechos === t.length ? '¡Ya avisaste todo!' : 'Avisaste ' + hechos + ' de ' + t.length + (t.length === 1 ? ' comida' : ' comidas')) + '</b>' +
         '<div class="barra"><div style="width:' + Math.round(hechos / t.length * 100) + '%"></div></div>' +

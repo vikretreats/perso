@@ -11,6 +11,9 @@ const HOJA_MENU = 'Menú';
 const HOJA_PEDIDOS = 'Pedidos';
 const HOJA_PERSONAL = 'Personal';
 const HOJA_OPINIONES = 'Opiniones';
+const HOJA_ENVIOS = 'Envíos';
+// Ajustes, desde la fila 12: Propiedad | Correo del chef (uno o varios, separados por coma)
+const FILA_CHEFS_DESDE = 12, FILA_CHEFS_HASTA = 30;
 const ZONA = 'America/Montevideo';
 
 // Ajustes: B4 hora de cierre (del día anterior) | B5 hoteles | B6 sectores | B7 cierre semanal | B8 clave de la cocina
@@ -155,7 +158,7 @@ function validarRestricciones_(datos) {
 /** Hotel y sector: el hotel tiene que ser uno de la lista; el sector, de la lista o escrito (Otro). */
 function validarLugar_(datos, aj) {
   const hotel = String(datos.hotel || '').trim();
-  if (aj.hoteles.indexOf(hotel) < 0) throw new Error('Elegí en qué hotel trabajás.');
+  if (aj.hoteles.indexOf(hotel) < 0) throw new Error('Elegí dónde trabajás.');
   const sector = texto_(datos.sector, 60);
   if (sector.replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g, '').length < 2) throw new Error('Elegí tu sector.');
   return { hotel: hotel, sector: sector };
@@ -468,6 +471,149 @@ function marcarTodosLeidos(clave) {
     hoja.getRange(2, 6, ultima - 1, 1).setValues(v);
   }
   return leerOpiniones_();
+}
+
+/* ---------- Resumen por correo al chef de cada propiedad ---------- */
+
+/** Correos de los chefs por propiedad, de Ajustes (desde la fila 12). */
+function correosChefs_() {
+  const filas = hoja_(HOJA_AJUSTES).getRange(FILA_CHEFS_DESDE, 1, FILA_CHEFS_HASTA - FILA_CHEFS_DESDE + 1, 2).getDisplayValues();
+  const m = {};
+  filas.forEach(function (f) {
+    const prop = String(f[0]).trim();
+    const correos = lista_(f[1]).filter(function (c) { return /^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/.test(c); });
+    if (prop && correos.length) m[prop] = correos;
+  });
+  return m;
+}
+
+function esc_(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+/** Arma el resumen de una comida de un día para una propiedad. */
+function armarResumen_(d, comida, prop, pedidos, personal) {
+  const m = d.comidas[comida];
+  const r = { comun: [], veg: [], no: [], sinAvisar: [], especiales: [] };
+  const avisaron = {};
+  pedidos.forEach(function (f) {
+    if (fechaTexto_(f[0]) !== d.fecha || comidaDe_(f[11]) !== comida || String(f[9] || '') !== prop) return;
+    avisaron[soloNumeros_(f[3])] = true;
+    const p = { nombre: String(f[2]), sector: String(f[10] || ''), plato: String(f[4]), restricciones: String(f[5] || ''), detalle: String(f[6] || '') };
+    if (p.plato === CANCELADO) { r.no.push(p); return; }
+    (p.plato === 'Vegetariano' ? r.veg : r.comun).push(p);
+    if (p.restricciones) r.especiales.push(p);
+  });
+  personal.forEach(function (f) {
+    const cel = soloNumeros_(f[0]);
+    if (!cel || avisaron[cel] || String(f[3] || '') !== prop || comidasDe_(f[10]).indexOf(comida) < 0) return;
+    r.sinAvisar.push({ nombre: String(f[2]), sector: String(f[4] || '') });
+  });
+  const orden = function (a, b) { return a.nombre.localeCompare(b.nombre); };
+  ['comun', 'veg', 'no', 'sinAvisar', 'especiales'].forEach(function (k) { r[k].sort(orden); });
+  r.celiacos = r.comun.concat(r.veg).filter(function (p) { return p.restricciones.indexOf('Celíaco') > -1; }).length;
+  r.total = r.comun.length + r.veg.length;
+  r.menu = m;
+  return r;
+}
+
+function htmlResumen_(d, comida, prop, r) {
+  const celda = 'padding:6px 10px;border-bottom:1px solid #e4e4e4;text-align:left;vertical-align:top';
+  const nombres = function (l) { return l.length ? l.map(function (p) { return esc_(p.nombre) + (p.sector ? ' <span style="color:#5f6368">(' + esc_(p.sector) + ')</span>' : ''); }).join(', ') : '<span style="color:#5f6368">Nadie</span>'; };
+  let h = '<div style="font-family:Arial,sans-serif;font-size:15px;color:#111;max-width:680px">';
+  h += '<div style="font-size:20px;font-weight:bold;letter-spacing:.12em">VIK JI · <span style="color:#002fa7">PERSO</span></div>';
+  h += '<h2 style="margin:12px 0 4px">' + esc_(prop) + ' · ' + comida + ' del ' + esc_(d.dia) + ' ' + d.fecha + '</h2>';
+  h += '<div style="color:#5f6368;margin-bottom:12px">Cantidades finales: los pedidos cerraron el ' + esc_(r.menu.cierra) + '.</div>';
+  h += '<p style="margin:0 0 12px;line-height:1.5"><b>Común:</b> ' + esc_(r.menu.comun) + '<br><b>Vegetariano:</b> ' + esc_(r.menu.vegetariano) + (r.menu.sinTacc ? '<br><b>Sin TACC:</b> ' + esc_(r.menu.sinTacc) : '') + (r.menu.postre ? '<br><b>Postre:</b> ' + esc_(r.menu.postre) : '') + '</p>';
+  h += '<table style="border-collapse:collapse;margin-bottom:16px"><tr><td style="' + celda + '"><b>Total a cocinar</b></td><td style="' + celda + ';font-size:20px"><b>' + r.total + '</b></td></tr>' +
+    '<tr><td style="' + celda + '">Plato común</td><td style="' + celda + '">' + r.comun.length + '</td></tr>' +
+    '<tr><td style="' + celda + '">Vegetariano</td><td style="' + celda + '">' + r.veg.length + '</td></tr>' +
+    '<tr><td style="' + celda + '">Sin TACC (incluidos en el total)</td><td style="' + celda + '">' + r.celiacos + '</td></tr>' +
+    '<tr><td style="' + celda + '">' + (comida === 'Cena' ? 'No cenan' : 'No almuerzan') + '</td><td style="' + celda + '">' + r.no.length + '</td></tr>' +
+    '<tr><td style="' + celda + '">Sin avisar</td><td style="' + celda + '">' + r.sinAvisar.length + '</td></tr></table>';
+  h += '<h3 style="margin:0 0 6px">Restricciones alimentarias (' + r.especiales.length + ')</h3>';
+  if (r.especiales.length) {
+    h += '<table style="border-collapse:collapse;margin-bottom:16px;width:100%"><tr style="background:#f4f4f2"><th style="' + celda + '">Nombre</th><th style="' + celda + '">Sector</th><th style="' + celda + '">Plato</th><th style="' + celda + '">Restricción</th><th style="' + celda + '">Detalle</th></tr>' +
+      r.especiales.map(function (p) { return '<tr><td style="' + celda + '">' + esc_(p.nombre) + '</td><td style="' + celda + '">' + esc_(p.sector) + '</td><td style="' + celda + '">' + esc_(p.plato) + '</td><td style="' + celda + ';color:#c5221f"><b>' + esc_(p.restricciones) + '</b></td><td style="' + celda + '">' + esc_(p.detalle) + '</td></tr>'; }).join('') + '</table>';
+  } else h += '<p style="color:#5f6368;margin:0 0 16px">Nadie con restricciones.</p>';
+  h += '<h3 style="margin:0 0 6px">Quién come qué</h3><p style="line-height:1.6;margin:0 0 16px"><b>Común (' + r.comun.length + '):</b> ' + nombres(r.comun) + '<br><b>Vegetariano (' + r.veg.length + '):</b> ' + nombres(r.veg) +
+    '<br><b>' + (comida === 'Cena' ? 'No cenan' : 'No almuerzan') + ' (' + r.no.length + '):</b> ' + nombres(r.no) + '<br><b>Sin avisar (' + r.sinAvisar.length + '):</b> ' + nombres(r.sinAvisar) + '</p>';
+  h += '<p style="color:#5f6368;font-size:13px">"Sin avisar" son los anotados en PERSO de ' + esc_(prop) + ' que hacen esta comida y no eligieron ni avisaron que no venían. Correo automático de PERSO, el comedor del personal de Vik JI.</p></div>';
+  return h;
+}
+
+function textoResumen_(d, comida, prop, r) {
+  const l = function (x) { return x.map(function (p) { return p.nombre; }).join(', ') || 'Nadie'; };
+  return 'PERSO · ' + prop + ' · ' + comida + ' del ' + d.dia + ' ' + d.fecha + '\n\nTotal a cocinar: ' + r.total + ' (común ' + r.comun.length + ', vegetariano ' + r.veg.length + ', sin TACC ' + r.celiacos + ')\n' +
+    'No vienen: ' + r.no.length + ' · Sin avisar: ' + r.sinAvisar.length + '\n\nRestricciones:\n' +
+    (r.especiales.length ? r.especiales.map(function (p) { return '- ' + p.nombre + ' (' + p.sector + ', ' + p.plato + '): ' + p.restricciones + (p.detalle ? ' · ' + p.detalle : ''); }).join('\n') : 'Nadie') +
+    '\n\nComún: ' + l(r.comun) + '\nVegetariano: ' + l(r.veg) + '\nNo vienen: ' + l(r.no) + '\nSin avisar: ' + l(r.sinAvisar);
+}
+
+/**
+ * Se ejecuta sola cada 15 minutos (ver instalarAvisos). Cuando cierra una comida de hoy o de un día que viene,
+ * manda el resumen al chef de cada propiedad que tenga correo en Ajustes. Cada envío queda anotado en la hoja Envíos.
+ */
+function enviarResumenes() {
+  const candado = LockService.getScriptLock();
+  if (!candado.tryLock(30000)) return;
+  try {
+    const aj = ajustes_();
+    const chefs = correosChefs_();
+    if (!Object.keys(chefs).length) return;
+    const envios = hoja_(HOJA_ENVIOS);
+    const hechos = {};
+    if (envios.getLastRow() > 1) envios.getRange(2, 1, envios.getLastRow() - 1, 3).getDisplayValues().forEach(function (f) { hechos[f[0] + '|' + f[1] + '|' + f[2]] = true; });
+    const hoy = Utilities.formatDate(new Date(), ZONA, 'yyyyMMdd');
+    const clave = function (f) { const p = f.split('/'); return p[2] + p[1] + p[0]; };
+    const menu = leerMenu_(aj);
+    const ped = hoja_(HOJA_PEDIDOS), per = hoja_(HOJA_PERSONAL);
+    let pedidos = null, personal = null;
+    menu.dias.forEach(function (d) {
+      if (clave(d.fecha) < hoy) return;
+      Object.keys(d.comidas).forEach(function (comida) {
+        if (!d.comidas[comida].cerrado) return;
+        Object.keys(chefs).forEach(function (prop) {
+          if (hechos[d.fecha + '|' + comida + '|' + prop]) return;
+          if (!pedidos) {
+            pedidos = ped.getLastRow() > 1 ? ped.getRange(2, 1, ped.getLastRow() - 1, COLUMNAS_PEDIDOS).getValues() : [];
+            personal = per.getLastRow() > 1 ? per.getRange(2, 1, per.getLastRow() - 1, COLUMNAS_PERSONAL).getValues() : [];
+          }
+          const r = armarResumen_(d, comida, prop, pedidos, personal);
+          MailApp.sendEmail({
+            to: chefs[prop].join(','),
+            subject: 'PERSO · ' + prop + ' · ' + comida + ' ' + d.dia + ' ' + d.fecha + ': ' + r.total + ' platos' + (r.especiales.length ? ', ' + r.especiales.length + ' con restricciones' : ''),
+            body: textoResumen_(d, comida, prop, r),
+            htmlBody: htmlResumen_(d, comida, prop, r),
+            name: 'PERSO · Vik JI'
+          });
+          envios.appendRow(["'" + d.fecha, comida, prop, chefs[prop].join(', '), ahora_(), r.total, r.especiales.length]);
+          hechos[d.fecha + '|' + comida + '|' + prop] = true;
+        });
+      });
+    });
+  } finally {
+    candado.releaseLock();
+  }
+}
+
+/** Ejecutar UNA vez desde el editor: deja enviarResumenes corriendo sola cada 15 minutos. */
+function instalarAvisos() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'enviarResumenes') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('enviarResumenes').timeBased().everyMinutes(15).create();
+  enviarResumenes();
+}
+
+/** Para probar: manda a tu propio correo el resumen de la próxima comida, sin anotarlo en Envíos. */
+function probarResumen() {
+  const aj = ajustes_();
+  const menu = leerMenu_(aj);
+  const d = menu.dias[0];
+  if (!d) throw new Error('No hay menú cargado.');
+  const comida = Object.keys(d.comidas)[0];
+  const prop = aj.hoteles[0];
+  const ped = hoja_(HOJA_PEDIDOS), per = hoja_(HOJA_PERSONAL);
+  const r = armarResumen_(d, comida, prop, ped.getLastRow() > 1 ? ped.getRange(2, 1, ped.getLastRow() - 1, COLUMNAS_PEDIDOS).getValues() : [],
+    per.getLastRow() > 1 ? per.getRange(2, 1, per.getLastRow() - 1, COLUMNAS_PERSONAL).getValues() : []);
+  MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: '[Prueba] PERSO · ' + prop + ' · ' + comida + ' ' + d.fecha, body: textoResumen_(d, comida, prop, r), htmlBody: htmlResumen_(d, comida, prop, r), name: 'PERSO · Vik JI' });
 }
 
 /**
