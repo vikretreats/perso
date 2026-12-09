@@ -19,7 +19,7 @@ const ZONA = 'America/Montevideo';
 // Ajustes: B4 hora de cierre (del día anterior) | B5 hoteles | B6 sectores | B7 cierre semanal | B8 clave de la cocina
 // | B9 hora de cierre de la cena (del mismo día; vacío = igual que el almuerzo)
 const CELDA_HORA = 'B4', CELDA_HOTELES = 'B5', CELDA_SECTORES = 'B6', CELDA_SEMANAL = 'B7', CELDA_CLAVE = 'B8', CELDA_HORA_CENA = 'B9';
-// Menú, desde la fila 4: Fecha | Día | Plato común | Plato vegetariano | Sin TACC | Postre del día | Ingredientes común | Ingredientes vegetariano
+// Menú, desde la fila 4: Fecha | Día | Plato común | Plato vegetariano | Sin TACC | Postre (no se usa: siempre fruta de estación) | Ingredientes común | Ingredientes vegetariano
 // | (I a N: conteos del almuerzo) | O Cena común | P Cena vegetariana | Q Cena sin TACC | (R a V: conteos de la cena)
 const FILA_MENU_DESDE = 4, FILA_MENU_HASTA = 40;
 // Pedidos: Fecha | Día | Nombre | Celular | Plato | Restricciones | Detalle | Elegido el | Actualizado el | Hotel | Sector | Comida
@@ -31,6 +31,7 @@ const COLUMNAS_OPINIONES = 7;
 
 const PLATOS = ['Común', 'Vegetariano'];
 const COMIDAS = ['Almuerzo', 'Cena'];
+const POSTRE = 'Fruta de estación'; // El postre es siempre fruta de estación, en el almuerzo y en la cena.
 const CANCELADO = 'Cancelado';
 const RESTRICCIONES = ['Celíaco (sin TACC)', 'Vegano', 'Sin lactosa', 'Diabetes (sin azúcar)', 'Bajo en sal', 'Alergia', 'Otra'];
 const PIDEN_DETALLE = ['Alergia', 'Otra'];
@@ -131,8 +132,8 @@ function leerMenu_(aj) {
     const fecha = fechaTexto_(f[0]);
     if (!fecha) return;
     const comidas = {};
-    if (t(f[2]) || t(f[3])) comidas.Almuerzo = armar(cierre_(fecha, aj.hora, aj.semanal), { comun: t(f[2]), vegetariano: t(f[3]), sinTacc: t(f[4]), postre: t(f[5]), ingComun: t(f[6]), ingVegetariano: t(f[7]) });
-    if (t(f[14]) || t(f[15])) comidas.Cena = armar(cierreCena_(fecha, aj), { comun: t(f[14]), vegetariano: t(f[15]), sinTacc: t(f[16]), postre: '', ingComun: '', ingVegetariano: '' });
+    if (t(f[2]) || t(f[3])) comidas.Almuerzo = armar(cierre_(fecha, aj.hora, aj.semanal), { comun: t(f[2]), vegetariano: t(f[3]), sinTacc: t(f[4]), postre: POSTRE, ingComun: t(f[6]), ingVegetariano: t(f[7]) });
+    if (t(f[14]) || t(f[15])) comidas.Cena = armar(cierreCena_(fecha, aj), { comun: t(f[14]), vegetariano: t(f[15]), sinTacc: t(f[16]), postre: POSTRE, ingComun: '', ingVegetariano: '' });
     if (!comidas.Almuerzo && !comidas.Cena) return;
     dias.push({ fecha: fecha, dia: t(f[1]), comidas: comidas, cerrado: (!comidas.Almuerzo || comidas.Almuerzo.cerrado) && (!comidas.Cena || comidas.Cena.cerrado) });
   });
